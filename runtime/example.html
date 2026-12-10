@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Pell – three.js example</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #10262a; overflow: hidden; font: 14px system-ui, sans-serif; }
+    #ui { position: fixed; top: 12px; left: 12px; display: flex; gap: 6px; }
+    button { background: #2a3a36; color: #e8dcc0; border: 1px solid #5a6a58; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+    button.on { background: #6e6b35; }
+  </style>
+  <!-- three is resolved from this repo's node_modules; in your game use your bundler's "three" import instead -->
+  <script type="importmap">
+    { "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="ui">
+    <button data-pose="Neutral" class="on">Neutral</button>
+    <button data-pose="Pointing">Pointing</button>
+    <button data-pose="Resting">Resting</button>
+    <button id="prop">Toggle glowing pole</button>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { PellCharacter } from './PellCharacter.js';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.45;
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#10262a');
+    const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50);
+    camera.position.set(-1.6, 1.5, 3.6);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.0, 0);
+    controls.update();
+
+    // the game's look: warm amber key from above-left, cool teal rim from behind
+    const key = new THREE.DirectionalLight('#ffc98f', 3.0);
+    key.position.set(-2.2, 3.6, 2.4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 2.2, bottom: -0.2 });
+    key.shadow.normalBias = 0.01;
+    scene.add(key);
+    const rim = new THREE.DirectionalLight('#4fd1c5', 2.6);
+    rim.position.set(1.8, 2.2, -2.8);
+    scene.add(rim);
+    scene.add(new THREE.HemisphereLight('#8a9ca0', '#3a2a1e', 1.1));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#1d2a2a', roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.46, 0.42), new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 1 }));
+    seat.position.set(0, 0.23, -0.1);
+    seat.castShadow = seat.receiveShadow = true;
+    seat.visible = false;
+    scene.add(seat);
+
+    const pell = await PellCharacter.load(new URLSearchParams(location.search).get('model') ?? '../out/pell_meshopt.glb');
+    scene.add(pell.root);
+    pell.play('Neutral', { fade: 0 });
+
+    // demo prop: a pole that "lights up" when Pell holds it (Spellblade)
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.018, 1.6, 12).rotateX(Math.PI / 2), // along grip Z
+      new THREE.MeshStandardMaterial({ color: '#8a8a80', emissive: '#ffb040', emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.4 }),
+    );
+    pole.add(new THREE.PointLight('#ffb040', 1.5, 2.5));
+    pole.visible = false;
+    pell.attachToHand(pole, 'Right', { position: [0, 0, 0.35] });
+
+    for (const b of document.querySelectorAll('[data-pose]'))
+      b.onclick = () => {
+        pell.play(b.dataset.pose);
+        seat.visible = b.dataset.pose === 'Resting';
+        document.querySelectorAll('[data-pose]').forEach((x) => x.classList.toggle('on', x === b));
+      };
+    document.getElementById('prop').onclick = () => (pole.visible = !pole.visible);
+
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      pell.update(clock.getDelta());
+      controls.update();
+      renderer.render(scene, camera);
+    });
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+    Object.assign(window, { pell, pole, seat, THREE, renderer, scene, camera });
+    window.pellReady = true;
+  </script>
+</body>
+</html>

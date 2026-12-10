@@ -1,0 +1,22 @@
+{
+  "name": "pell-character",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tools/test-runtime.mjs",
+    "export": "node tools/render.mjs --views front --out renders/tmp --export out/pell_raw.glb && gltfpack -i out/pell_raw.glb -o out/pell.glb -vtf -kn -km && gltfpack -i out/pell_raw.glb -o out/pell_meshopt.glb -vtf -kn -km -cc && node tools/namefix.mjs out/pell.glb && node tools/namefix.mjs out/pell_meshopt.glb && rm -rf renders/tmp",
+    "renders": "node tools/render.mjs --pose rest,neutral,pointing,resting --views front,side,back,fullL,bustL,face,seatedL --out renders/final",
+    "check": "node tools/render.mjs --views front --check out/pell.glb --out renders/check"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "meshoptimizer": "^1.3.0",
+    "playwright-core": "^1.66.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "gltfpack": "^1.3.0"
+  }
+}
