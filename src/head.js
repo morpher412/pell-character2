@@ -102,12 +102,13 @@ function tilted(c, r, a) {
 // ---------- the ears ----------
 // ear-local coordinates: u forward and v up in the ear's plane (its long axis leaning back), w out of it (the plane
 // turned so its back edge stands off the head)
-const EAR_C = [0.082, -0.019, -0.02], EAR_LEAN = 0.25, EAR_FLARE = 0.35;
+// (EAR_K: the whole ear's size)
+const EAR_C = [0.081, -0.018, -0.02], EAR_LEAN = 0.25, EAR_FLARE = 0.35, EAR_K = 0.88;
 function earLocal(p) {
   const s = p[0] < 0 ? -1 : 1, ex = (p[0] - s * EAR_C[0]) * s, ey = p[1] - EAR_C[1], ez = p[2] - EAR_C[2];
   const v = ey * Math.cos(EAR_LEAN) - ez * Math.sin(EAR_LEAN), u0 = ey * Math.sin(EAR_LEAN) + ez * Math.cos(EAR_LEAN);
   const w = ex * Math.cos(EAR_FLARE) + u0 * Math.sin(EAR_FLARE), u = u0 * Math.cos(EAR_FLARE) - ex * Math.sin(EAR_FLARE);
-  return [u, v, w];
+  return [u / EAR_K, v / EAR_K, w / EAR_K];
 }
 // the outline (ru narrower toward the lobe) and a point on it at fraction k of the way out, by angle (0 front, pi/2 top)
 const earRu = (v) => 0.0155 * lerp(0.72, 1.05, smoothstep(-0.03, 0.01, v)), EAR_RV = 0.03;
@@ -131,7 +132,7 @@ function earSDF(p) {
   d = smin(d, earArc(u - 0.001, v - 0.003, w, 0.55, 0.0012, 0.0018, 0.4, 3.9), 0.0015); // antihelix
   d = smin(d, ellipsoid([0.0115, -0.006, 0.0015], [0.003, 0.004, 0.0028])([u, v, w]), 0.0015); // tragus
   d = smin(d, ellipsoid([-0.001, -0.025, 0.0], [0.0062, 0.0075, 0.0036])([u, v, w]), 0.003); // lobe
-  return d;
+  return d * EAR_K;
 }
 // 0..1 on the ear (it keeps its own paint: the bust's projection does not reach it)
 export function earMask(p) {
@@ -250,7 +251,7 @@ export function headColor(p) {
   {
     const [hollow, rim, behind] = earShade(p);
     // (as painted: warm and a little shaded overall, redder on the thin rim, dark in the hollows)
-    c = mix(c, scale3(C.skinRed, 0.52), earMask(p) * 0.72);
+    c = mix(c, scale3(C.skinRed, 0.46), earMask(p) * 0.8);
     c = mix(c, C.skinRed, rim * 0.35);
     c = mix(c, scale3(C.skinDark, 0.6), hollow * 0.7 + behind * 0.3);
   }

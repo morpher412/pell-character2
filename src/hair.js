@@ -361,6 +361,24 @@ export function buildHair() {
       CO[v * 3] *= k; CO[v * 3 + 1] *= k; CO[v * 3 + 2] *= k;
     }
   }
+  // grey only in the streak at his right temple and a little low on the sides: the streak's locks and the grey strands
+  // that reach the crown and the back go back to the mane's brown there (same lightness)
+  {
+    const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], LM = lum(COL.mid);
+    for (let v = 0; v < P.length / 3; v++) {
+      const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
+      const keep = Math.max(
+        smoothstep(-0.035, -0.05, x) * smoothstep(-0.005, 0.01, y) * smoothstep(0.058, 0.045, y) * smoothstep(-0.075, -0.05, z),
+        0.6 * smoothstep(0.055, 0.07, Math.abs(x)) * smoothstep(0.04, 0.015, y),
+      );
+      const c = [CO[v * 3], CO[v * 3 + 1], CO[v * 3 + 2]], mx = Math.max(...c), sat = mx > 0 ? (mx - Math.min(...c)) / mx : 0;
+      // (saturation of the linear colours: the mane's browns are above 0.6, the greys below 0.45)
+      const t = (1 - keep) * smoothstep(0.62, 0.45, sat);
+      if (t <= 0) continue;
+      const b = scl(COL.mid, lum(c) / LM);
+      for (let a = 0; a < 3; a++) CO[v * 3 + a] += (b[a] - c[a]) * t;
+    }
+  }
 
   // cap: a thin dark layer on the scalp under the locks, its edge kept behind the hairline
   // (thinning to nothing at its edge, so skin and hair meet without a step; kept off the ears and the sideburns,

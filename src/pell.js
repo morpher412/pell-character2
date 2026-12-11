@@ -94,11 +94,12 @@ const farEdge = (v) => {
 // colours are as painted: the render lights' colour and shading divided out per channel (as for the face), and the
 // paintings' light, from the upper left and further to his right side, put in. mass = 0 keeps the own normals (cap).
 function relightHair(g, mass = 0.65) {
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array;
   // (with the teal rim light too: the paintings' far side is dark hair with only a thin teal edge)
   const LD = [...LIGHTS.lights, RIM_LIGHT].map((l) => { const m = Math.hypot(...l.dir); return { d: l.dir.map((v) => v / m), c: l.c }; });
   const irr = (n, ch) => LD.reduce((e, l) => e + l.c[ch] * Math.max(0, n[0] * l.d[0] + n[1] * l.d[1] + n[2] * l.d[2]), LIGHTS.hemi.ground[ch] + (LIGHTS.hemi.sky[ch] - LIGHTS.hemi.ground[ch]) * (0.5 + 0.5 * n[1]));
-  const tgt = (n) => 0.45 + 3.2 * Math.max(0, n[0] * PAINT_LIGHT[0] + n[1] * PAINT_LIGHT[1] + n[2] * PAINT_LIGHT[2]);
+  const tgt = (n) => 0.36 + 3.2 * Math.max(0, n[0] * PAINT_LIGHT[0] + n[1] * PAINT_LIGHT[1] + n[2] * PAINT_LIGHT[2]);
   const up = [0, 1, 0], Eup = [0, 1, 2].map((ch) => irr(up, ch)), Tup = tgt(up), GAIN = [4.85, 5.55, 6.4];
   const KB = LD[0].d.map((v) => v * 0.45 * (mass > 0 ? 1 : 0));
   for (let i = 0; i < P.length; i += 3) {
@@ -112,7 +113,9 @@ function relightHair(g, mass = 0.65) {
     const t = Math.min(2.0, tgt(m0.map((x) => x / ml)) / Tup);
     // (the boost is limited in brightness only: the light's hue, warm key or teal rim, is always divided out)
     const E = [0, 1, 2].map((ch) => irr([N[i], N[i + 1], N[i + 2]], ch)), lum = E[0] + E[1] + E[2], f = Math.max(1, (0.25 * (Eup[0] + Eup[1] + Eup[2])) / Math.max(lum, 1e-4));
-    for (let ch = 0; ch < 3; ch++) C[i + ch] *= (GAIN[ch] * t) / Math.max(E[ch] * f, 1e-3);
+    // (where the paintings' light falls, the hair turns golden, not pale)
+    const gold = sm(0.9, 1.7, t), warm = [1, 1 - 0.1 * gold, 1 - 0.3 * gold].map((x) => x * (mass > 0 ? 0.88 : 1));
+    for (let ch = 0; ch < 3; ch++) C[i + ch] *= (GAIN[ch] * t * warm[ch]) / Math.max(E[ch] * f, 1e-3);
   }
 }
 const toLocal = (p) => [(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS];
