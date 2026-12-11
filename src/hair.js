@@ -142,7 +142,7 @@ export function buildHair() {
         const depth = smoothstep(0.003, 0.03, r - surfR(dq));
         const lit = smoothstep(0.45, 0.85, dot(dq, SUN)) * depth * smoothstep(0.35, 0.9, t) * gold;
         const bd = pts.band ? pts.band[Math.round(clamp(t, 0, 1) * (pts.band.length - 1))] : 0;
-        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * (sy < 0 ? 1 + 0.6 * sy : 1) * lerp(0.52, 1.45, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
+        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * (sy < 0 ? 1 + 0.25 * sy : 1) * lerp(0.52, 1.45, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
         const c = mix(col, COL.gold, lit);
         CO.push(c[0] * shade, c[1] * shade, c[2] * shade);
         UV.push(uo + (m / M) * 0.12, acc * 4);
@@ -179,7 +179,7 @@ export function buildHair() {
     return out;
   };
   // a clump: one path, split into finer strands that part toward their ends at different lengths
-  function clump(pts, { w, h, n = 2, col, spread = 0.9, gold = 0, tip = 1.15, root = 0.55, grow = 0, grey = 0 }) {
+  function clump(pts, { w, h, n = 2, col, spread = 0.55, gold = 0, tip = 1.15, root = 0.55, grow = 0, grey = 0 }) {
     for (let i = 0; i < n; i++) {
       const o = n === 1 ? 0 : i / (n - 1) - 0.5, ow = R(-0.15, 0.15), oo = R(-0.3, 0.3);
       const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = n === 1 ? w : w * R(0.55, 0.72);
@@ -231,7 +231,7 @@ export function buildHair() {
     const streak = temple && p[1] > 0.03 && p[1] < 0.088 && p[2] > -0.035;
     // his left temple, the far side in the bust: thick hair falling down beside the face over the ear to the jaw
     const farT = p[0] > 0.04 && p[1] > -0.005 && p[1] < 0.095 && p[2] > -0.05;
-    // the front hairline on his left: swept down and out over the top corner of the forehead to the temple
+    // the front hairline on his left: swept out and back over the top corner of the forehead and the temple
     const sweepL = edge && p[0] > -0.004 && p[0] <= 0.05 && p[2] > 0.0 && p[1] > 0.04;
     // the parting, a little to his left: the top is combed out to both sides, so the mane is wide, not a crest
     const sgn = p[0] < 0.012 ? -1 : 1;
@@ -239,7 +239,7 @@ export function buildHair() {
     if (farT) {
       v0 = [0.15, lerp(-0.2, -0.7, smoothstep(0.02, 0.08, p[1])), -0.8]; H = R(0.01, 0.018); grav = R(16, 24); stiff = 0.06; L = R(0.12, 0.17);
     } else if (sweepL) {
-      v0 = norm([R(0.5, 0.9), -1, 0.1]); H = R(0.005, 0.01); grav = R(8, 14); stiff = 0.04; L = R(0.09, 0.14);
+      v0 = norm([R(0.6, 0.9), R(0.2, 0.45), -0.5]); H = R(0.008, 0.014); grav = R(6, 10); stiff = 0.08; L = R(0.1, 0.15);
     } else if (temple) {
       v0 = [0, lerp(0.6, 0.3, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.006, 0.01); grav = R(12, 18); stiff = 0.1; L = R(0.14, 0.2);
     } else {
@@ -263,7 +263,7 @@ export function buildHair() {
     const pts = waved(path.pts, p, R(0.007, 0.012) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.35 * hang), lerp(R(0.08, 0.12), R(0.08, 0.11), hang));
     // grey: the streak, and salt and pepper through the sides (more on his right) and a little on top
     // (the streak a soft lock: grey mixed through brown, its edges fading into the dark mane around it)
-    const col = streak ? scl(greyed(baseCol(p, d), R(0.45, 0.8)), R(0.7, 1)) : baseCol(p, d);
+    const col = streak ? scl(greyed(baseCol(p, d), R(0.42, 0.76)), R(0.68, 0.98)) : baseCol(p, d);
     // salt and pepper: single grey strands through the sides (more on his right), a few on top
     const grey = streak ? 0.3 : side * (p[0] < 0 ? 0.2 : 0.14) + 0.03 + (temple ? 0.2 : 0);
     clump(pts, {
@@ -277,10 +277,10 @@ export function buildHair() {
   for (const { d, p, edge } of roots) {
     if (!edge || p[0] > 0.004 || p[0] < -0.05 || p[2] < 0.02 || p[1] < 0.05) continue;
     // (only a few loose strands falling, standing off the skin, lighter toward their tips)
-    if (rnd() < 0.4) continue;
-    for (let k = 0; k < 2; k++) {
-      const v0 = norm([-1, R(-1.4, -0.9), R(0.1, 0.4)]);
-      const H = R(0.006, 0.011), L = R(0.05, 0.1) * lerp(1, 0.7, smoothstep(-0.005, -0.04, p[0]));
+    if (rnd() < 0.7) continue;
+    for (let k = 0; k < 1; k++) {
+      const v0 = norm([-1, R(-1.2, -0.6), R(0.1, 0.4)]);
+      const H = R(0.007, 0.012), L = R(0.035, 0.065) * lerp(1, 0.7, smoothstep(-0.005, -0.04, p[0]));
       const path = trace(d, v0, { L, yEnd: 0.0, grav: R(2, 5), stiff: 0.05, drift: -R(6, 12), ear: false,
         lift: (u, dd, s) => 0.002 + H * (1 - Math.exp(-s / 0.015)) + 0.006 * Math.sin(Math.PI * Math.min(1, u * 1.3)) });
       if (!path) continue;
@@ -306,22 +306,22 @@ export function buildHair() {
   // and skin meet in strokes as painted, not along the edge of a shell
   {
     const pts0 = [];
-    for (let k = 0; k < 200000 && pts0.length < 900; k++) {
+    for (let k = 0; k < 200000 && pts0.length < 650; k++) {
       const z = R(-1, 1), a = R(-Math.PI, Math.PI), d = [Math.sqrt(1 - z * z) * Math.sin(a), z, Math.sqrt(1 - z * z) * Math.cos(a)];
       if (d[1] < -0.7 || d[2] < -0.6) continue;
       const p = add(CC, scl(d, surfR(d)));
       const b = capEdge(p);
-      if (b > 0.003 || b < -0.007 || onEar(p) || p[2] < -0.035 || p[1] < -0.005) continue;
+      if (b > 0.0015 || b < -0.008 || onEar(p) || p[2] < -0.035 || p[1] < -0.005) continue;
       if (pts0.some((q) => Math.hypot(...sub(q.p, p)) < 0.0024)) continue;
       pts0.push({ d, p, b });
     }
     for (const { d, p, b } of pts0) {
       const top = smoothstep(0.35, 0.85, d[1]), front = smoothstep(0.3, 0.8, d[2]);
-      const v0 = norm([(p[0] < 0.012 ? -1 : 1) * 0.25 * top + R(-0.15, 0.15), lerp(0.15, 0.9, front) - (p[1] < 0.02 ? 0.5 : 0), -1]);
+      const v0 = norm([(p[0] < 0.012 ? -1 : 1) * (0.25 * top + 0.35 * front) + R(-0.3, 0.3), lerp(0.15, 0.6, front) - (p[1] < 0.02 ? 0.5 : 0), -1]);
       const path = trace(d, v0, { L: R(0.012, 0.028) * (b > 0 ? 0.7 : 1), yEnd: -0.2, grav: 0, stiff: 0.1, ear: false, lift: (u) => 0.0006 + 0.0016 * u });
       if (!path) continue;
       const g = p[0] < -0.045 && p[1] > 0.02 ? R(0.4, 0.8) : p[1] < 0.03 ? R(0.1, 0.4) : rnd() < 0.15 ? R(0.3, 0.6) : 0;
-      strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0009, 0.0017), h: 0.0007, K: 6, M: 3, col: greyed(mix(COL.dark, COL.mid, R(0.3, 0.9)), g), root: 0.95, tip: 1.1, taper: 0.05 });
+      strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0008, 0.0014), h: 0.0006, K: 6, M: 3, col: greyed(mix(COL.mid, COL.warm, R(0.0, 0.4)), g), root: 1.0, tip: 1.15, taper: 0.0 });
     }
   }
 

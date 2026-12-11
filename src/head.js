@@ -270,14 +270,15 @@ export function buildHead() {
 // ---------- hair region (the locks themselves are in hair.js) ----------
 export const HAIR_CC = [0, 0.03, -0.016];
 // hairline: forehead edge height (front) and sideburn / behind-the-ear edge (side), head-local
-const hairlineY0 = (ax) => 0.074 + 0.002 * smoothstep(0.012, 0.042, ax);
-const hairlineWavy = (ax) => hairlineY0(ax) + 0.0025 * Math.sin(ax * 260 + 1) + 0.0015 * Math.sin(ax * 610);
+// (an arch, lower toward both temples, where the bust shows the hair coming down over the corners of the forehead)
+const hairlineY0 = (ax, x = ax) => 0.074 - 0.017 * smoothstep(0.012, 0.056, ax) - 0.003 * smoothstep(0.012, 0.05, x);
+const hairlineWavy = (ax, x = ax) => hairlineY0(ax, x) + 0.0025 * Math.sin(ax * 260 + 1) + 0.0015 * Math.sin(ax * 610);
 export function hairRegion(p, wavy = true) {
   const [x, y, z] = p;
   const ax = Math.abs(x);
   // forehead: allowed above the hairline; the hairline wraps down the temples into the sideburns
-  const front = (wavy ? hairlineWavy : hairlineY0)(ax) - y;
-  const templeZ = lerp(0.05, 0.024, smoothstep(0.065, -0.01, y)) + (wavy ? 0.003 * Math.sin(y * 260) + 0.0015 * Math.sin(y * 470 + 2) : 0); // sideburn front edge
+  const front = (wavy ? hairlineWavy : hairlineY0)(ax, x) - y;
+  const templeZ = lerp(0.05, 0.024, smoothstep(0.065, -0.01, y)) + 0.018 * smoothstep(0.03, 0.06, ax) * smoothstep(0.015, 0.045, y) + 0.004 * smoothstep(0.03, 0.06, x) + (wavy ? 0.003 * Math.sin(y * 260) + 0.0015 * Math.sin(y * 470 + 2) : 0); // sideburn front edge
   const side = Math.max(z - templeZ, 0.052 - ax, -0.012 - y + 0.0 * ax); // temples & sideburns down to y=-0.012
   const behindEar = Math.max(z + 0.02, -0.1 - y); // behind the ears, down to the nape
   const overEar = Math.max(z - 0.02 + 0.25 * Math.max(0, -0.02 - y), -0.052 + 0.009 * Math.sin(z * 160 + 1) + 0.005 * Math.sin(z * 410) - y, 0.058 - ax); // falling loosely over the ears
@@ -481,7 +482,7 @@ export function paintFaceTexture(THREE) {
   for (let i = 0; i < 2600; i++) {
     const x = (rnd() - 0.5) * 0.15, ax = Math.abs(x);
     let y;
-    if (ax < 0.056) { y = hairlineWavy(ax) - 0.001 + rnd() * 0.008; if (rnd() < 0.6) continue; }
+    if (ax < 0.056) { y = hairlineWavy(ax, x) - 0.001 + rnd() * 0.008; if (rnd() < 0.6) continue; }
     else y = -0.02 + rnd() * 0.1;
     const z = surfZ(x, y);
     if (ax >= 0.056 && z < 0.0) continue;

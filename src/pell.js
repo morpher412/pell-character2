@@ -28,8 +28,8 @@ const FAR_EDGE = [[100, 832], [200, 845], [250, 830], [280, 816], [320, 818], [3
 // the painted skin of the face in the 1254px neutral bust (x, y), round from his right temple over the forehead
 // below the painted hairline, down the far edge and back up his right cheek in front of the sideburn and ear:
 // outside it the painting shows hair (or the ear) where the model has skin, so the procedural paint is used there
-const SKIN = [[600, 205], [625, 196], [645, 190], [670, 167], [700, 147], [715, 125], [750, 119], [790, 135], [825, 162], [837, 195], [830, 250], [816, 280],
-  [818, 320], [805, 350], [795, 380], [782, 400], [760, 440], [740, 470], [740, 560], [560, 560], [566, 400], [566, 330], [567, 295], [572, 260], [582, 228]];
+const SKIN = [[606, 205], [625, 196], [645, 190], [670, 167], [700, 147], [715, 125], [750, 119], [790, 135], [825, 162], [837, 195], [830, 250], [816, 280],
+  [818, 320], [805, 350], [795, 380], [782, 400], [760, 440], [740, 470], [740, 560], [560, 560], [584, 400], [580, 330], [577, 295], [582, 260], [592, 228]];
 // the skin outline drawn into a mask (grown by `grow` px, softened by `blur` px)
 function skinCanvas(W, H, grow, blur) {
   const c = document.createElement('canvas');
