@@ -73,7 +73,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
     const k = Math.min(PW - 1, Math.max(0, Math.floor(u))) + Math.min(PH - 1, Math.max(0, Math.floor(v))) * PW;
     return sstep(0.0035, 0.0012, depth[k] - z);
   };
-  const weight = (f, u, v, z, m) => sstep(0.3, 0.62, f) * m * (m > 0 ? visible(u, v, z) * paintMask(u, v) : 0);
+  const weight = (f, u, v, z, m) => sstep(0.2, 0.62, f) * m * (m > 0 ? visible(u, v, z) * paintMask(u, v) : 0);
 
   // painting pixels that are not the face: transparent background and the teal rim light on the far edge
   const paintOK = (c) => sstep(40, 230, c[3]) * sstep(0.0, -0.12, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1));

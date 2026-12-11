@@ -25,6 +25,27 @@ const RIM_LIGHT = { dir: [1.6, 1.6, -3.4], c: lin('#4fd1c5', 0.3) };
 const PAINT_LIGHT = (() => { const d = [-0.75, 0.55, 0.37], m = Math.hypot(...d); return d.map((v) => v / m); })();
 // the painted face's far (viewer's right) edge in the 1254px neutral bust: [y, x] pairs
 const FAR_EDGE = [[100, 832], [200, 845], [250, 830], [280, 816], [320, 818], [350, 805], [380, 795], [400, 782], [440, 760], [470, 740]];
+// the painted skin of the face in the 1254px neutral bust (x, y), round from his right temple over the forehead
+// below the painted hairline, down the far edge and back up his right cheek in front of the sideburn and ear:
+// outside it the painting shows hair (or the ear) where the model has skin, so the procedural paint is used there
+const SKIN = [[600, 205], [625, 196], [645, 190], [670, 167], [700, 147], [715, 125], [750, 119], [790, 135], [825, 162], [837, 195], [830, 250], [816, 280],
+  [818, 320], [805, 350], [795, 380], [782, 400], [760, 440], [740, 470], [740, 560], [560, 560], [566, 400], [566, 330], [567, 295], [572, 260], [582, 228]];
+function skinMask(W, H, blur = 9) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  g.filter = `blur(${blur}px)`;
+  g.fillStyle = '#fff';
+  g.beginPath();
+  const k = W / 1254;
+  SKIN.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+  // (shrunk by the blur radius, so the fade lies inside the painted skin)
+  g.closePath(); g.fill();
+  const d = g.getImageData(0, 0, W, H).data, m = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) m[i] = Math.min(1, Math.max(0, (d[i * 4] / 255 - 0.5) * 2.2 + 0.5));
+  return (u, v) => m[Math.min(H - 1, Math.max(0, Math.floor(v))) * W + Math.min(W - 1, Math.max(0, Math.floor(u)))];
+}
 const farEdge = (v) => {
   if (v <= FAR_EDGE[0][0]) return FAR_EDGE[0][1];
   for (let i = 1; i < FAR_EDGE.length; i++) if (v <= FAR_EDGE[i][0]) { const [y0, x0] = FAR_EDGE[i - 1], [y1, x1] = FAR_EDGE[i]; return x0 + ((x1 - x0) * (v - y0)) / (y1 - y0); }
@@ -96,12 +117,13 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
       // the approved neutral bust painting, projected from its own viewpoint, is the face's colour
       if (!paint) return;
       const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const skin = skinMask(paint.width, paint.height);
       skinTone = bakeBust(geo, M.Face.map.image, paint, BUST_CAM, {
         toLocal,
         ...LIGHTS,
         gain: [1.5, 1.72, 1.98],
         // the far side of the face as painted ends at his hair: keep the painted hair off the far cheek
-        paintMask: (u, v) => sm(farEdge(v) + 2, farEdge(v) - 12, u),
+        paintMask: (u, v) => sm(farEdge(v) + 2, farEdge(v) - 12, u) * skin(u, v),
         mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)),
       }).ratio;
       M.Face.map.needsUpdate = true;

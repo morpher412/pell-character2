@@ -87,7 +87,7 @@ export const offset = (f, amt) => (p) => f(p) - (typeof amt === 'function' ? amt
 export const mirrorX = (f) => (p) => f([Math.abs(p[0]), p[1], p[2]]);
 
 // ---------- cheap value noise (deterministic) ----------
-function hash3(x, y, z) {
+export function hash3(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;

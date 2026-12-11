@@ -5,8 +5,8 @@ import { roundCone, roundBox, ellipsoid, union, smin, smax, smoothstep, clamp, l
 import { J, ARM_DIR, chainWeights, blendWeights } from './rig.js';
 
 const C = {
-  coat: srgb('#4F5229'), coatHi: srgb('#6E6B35'), coatLo: srgb('#2E3219'), grime: srgb('#2F2C17'),
-  scarf: srgb('#76513A'), scarfDark: srgb('#523625'), knit: srgb('#56402E'),
+  coat: srgb('#3C4834'), coatHi: srgb('#5C6042'), coatLo: srgb('#212A21'), grime: srgb('#2A2A1F'), wear: srgb('#463A2B'),
+  scarf: srgb('#76513A'), scarfDark: srgb('#523625'), knit: srgb('#4A3A2E'),
   trousers: srgb('#4A3128'), trousersHi: srgb('#5E4234'), boot: srgb('#3B2A20'), scuff: srgb('#6A5240'), sole: srgb('#221A15'),
   lace: srgb('#5E4632'), satchel: srgb('#7A5A3A'), strap: srgb('#5A3F28'), brass: srgb('#B08A3A'), button: srgb('#241A14'),
 };
@@ -207,7 +207,7 @@ function shirtAndKnit() {
     const k = 1 + l / Math.max(0.05, Math.hypot(x, z));
     return [x * k, y, (z + 0.002) * k];
   }, { closedU: true, thickness: 0.006 }, axisInside);
-  parts.push({ name: 'knit', raw: knit, mat: 'Knit', colorFn: (p, n) => mix(C.knit, srgb('#4E3420'), smoothstep(0.3, -0.5, n[1]) * 0.4), weights: torsoW, opts: { jitter: 0.1, uvScale: 9 } });
+  parts.push({ name: 'knit', raw: knit, mat: 'Knit', colorFn: (p, n) => mix(C.knit, srgb('#3A2C22'), smoothstep(0.3, -0.5, n[1]) * 0.4), weights: torsoW, opts: { jitter: 0.1, uvScale: 9 } });
 
   const w0 = J.LeftHand;
   const cuffPts = [[w0[0] - ARM_DIR[0] * 0.075, w0[1] - ARM_DIR[1] * 0.075, w0[2]], [w0[0] - ARM_DIR[0] * 0.006, w0[1] - ARM_DIR[1] * 0.006, w0[2]]];
@@ -218,20 +218,25 @@ function shirtAndKnit() {
 
 // ---------------- coat ----------------
 export const COAT_RINGS = [
-  { y: 0.43, a: 0.275, b: 0.215, cz: -0.005, th0: 0.66 },
-  { y: 0.62, a: 0.245, b: 0.192, cz: -0.002, th0: 0.6 },
-  { y: 0.8, a: 0.218, b: 0.172, cz: 0.0, th0: 0.54 },
-  { y: 0.97, a: 0.203, b: 0.157, cz: 0.0, th0: 0.5 },
-  { y: 1.12, a: 0.193, b: 0.148, cz: 0.0, th0: 0.47 },
-  { y: 1.28, a: 0.2, b: 0.152, cz: 0.0, th0: 0.48 },
-  { y: 1.4, a: 0.218, b: 0.15, cz: -0.005, th0: 0.52 },
-  { y: 1.47, a: 0.175, b: 0.125, cz: -0.01, th0: 0.72 },
+  // a heavy coat hanging loose from the shoulders: no waist, it falls straight and flares to the hem
+  { y: 0.43, a: 0.29, b: 0.225, cz: -0.005, th0: 0.62 },
+  { y: 0.62, a: 0.266, b: 0.208, cz: -0.002, th0: 0.57 },
+  { y: 0.8, a: 0.246, b: 0.193, cz: 0.0, th0: 0.53 },
+  { y: 0.97, a: 0.232, b: 0.18, cz: 0.0, th0: 0.5 },
+  { y: 1.12, a: 0.224, b: 0.172, cz: 0.0, th0: 0.48 },
+  { y: 1.28, a: 0.222, b: 0.166, cz: 0.0, th0: 0.48 },
+  { y: 1.4, a: 0.226, b: 0.156, cz: -0.005, th0: 0.52 },
+  { y: 1.47, a: 0.178, b: 0.127, cz: -0.01, th0: 0.72 },
   { y: 1.53, a: 0.095, b: 0.092, cz: -0.02, th0: 1.25 },
 ];
 const COAT_Y0 = 0.43, COAT_Y1 = 1.53;
+// long folds hanging from the chest and shoulder blades, deeper toward the hem, meandering a little; a sharp-crested
+// profile (broad troughs, narrow ridges) so the heavy canvas reads as folded cloth, never as a body under it
 const folds = (th, y) => {
-  const A = smoothstep(1.0, 0.45, y) * 0.016;
-  return A * (0.55 * Math.sin(th * 5 + 1.0) + 0.35 * Math.sin(th * 9 + 2.3 + y * 3) + 0.25 * fbm(th * 3, y * 6, 1.7, 2)) + 0.004 * fbm(th * 5, y * 14, 4.1, 2);
+  const A = 0.006 + smoothstep(1.3, 0.45, y) * 0.014;
+  const ridge = (x) => { const s = Math.sin(x); return s > 0 ? s ** 0.7 : -((-s) ** 1.6) * 0.7; };
+  const m = 0.5 * fbm(th * 1.5, y * 2.2, 3.3, 2);
+  return A * (0.55 * ridge(th * 6 + 1.0 + m + y * 0.8) + 0.35 * ridge(th * 11 + 2.3 + y * 3 + m) + 0.25 * fbm(th * 3, y * 6, 1.7, 2)) + 0.004 * fbm(th * 5, y * 14, 4.1, 2);
 };
 export function coatPoint(th, y, extra = 0) {
   const r = lerpRing(COAT_RINGS, y);
@@ -243,6 +248,18 @@ const coatTh0 = (y) => lerpRing(COAT_RINGS, y).th0;
 // lapel width (radians around the coat) at height y: zero at the break point, broad on the upper chest
 const lapelW = (y) => { const v = (y - 1.17) / 0.35; return lerp(0.0, 0.38, smoothstep(0.0, 0.6, v)) * (1 - 0.45 * smoothstep(0.82, 1.0, v)); };
 
+// worn waxed canvas: dark muted olive, ridges rubbed lighter, brown wear in broad patches, grime at the hem
+const coatColor = (p, n) => {
+  if (n[0] * p[0] + n[2] * p[2] < 0) return mix(C.coatLo, srgb('#33301F'), 0.3); // lining side
+  const f = folds(Math.atan2(p[0], p[2]), p[1]) / 0.014;
+  let c = mix(C.coat, f > 0 ? C.coatHi : C.coatLo, clamp(Math.abs(f) * 0.45, 0, 0.55));
+  c = mix(c, C.coatHi, clamp(n[1], 0, 1) * 0.2);
+  const w = smoothstep(0.0, 0.6, fbm(p[0] * 4 + 3.1, p[1] * 3, p[2] * 4, 3)) * 0.3 + smoothstep(0.75, 0.43, p[1]) * 0.2;
+  c = mix(c, C.wear, clamp(w, 0, 0.4));
+  return mix(c, C.grime, smoothstep(0.62, 0.43, p[1]) * 0.5);
+};
+const COAT_OPTS = { jitter: 0.12, uvScale: 2.4, facetSize: 0.05, crumple: [0.007, 15, [1, 0.3, 1]] };
+const COAT_TRIM = { jitter: 0.12, uvScale: 2.4 };
 function coat() {
   const parts = [];
   const body = ogrid(80, 52, (u, v) => {
@@ -252,14 +269,7 @@ function coat() {
     if (v === 0) y += -0.02 * smoothstep(0.5, 0.0, Math.abs(Math.cos(th / 2))) + 0.008 * Math.sin(th * 4); // hem, lower at back
     return coatPoint(th, y);
   }, { thickness: 0.011 }, axisInside);
-  const coatColor = (p, n) => {
-    if (n[0] * p[0] + n[2] * p[2] < 0) return mix(C.coatLo, srgb('#3A3A22'), 0.3); // lining side
-    const f = folds(Math.atan2(p[0], p[2]), p[1]) / 0.016;
-    let c = mix(C.coat, f > 0 ? C.coatHi : C.coatLo, clamp(Math.abs(f) * 0.55, 0, 0.6));
-    c = mix(c, C.coatHi, clamp(n[1], 0, 1) * 0.35); // soft sheen on upward creases
-    return mix(c, C.grime, smoothstep(0.62, 0.43, p[1]) * 0.6); // grime at the hem
-  };
-  parts.push({ name: 'coatBody', raw: body, mat: 'Coat', colorFn: coatColor, weights: (p) => (p[1] < 1.0 ? skirtW(p) : torsoW(p)), opts: { jitter: 0.2, uvScale: 2.4, facetSize: 0.05, crumple: [0.008, 22] } });
+  parts.push({ name: 'coatBody', raw: body, mat: 'Coat', colorFn: coatColor, weights: (p) => (p[1] < 1.0 ? skirtW(p) : torsoW(p)), opts: COAT_OPTS });
 
   // lapels folded back along both front edges, break point to collar
   for (const side of [1, -1]) {
@@ -270,7 +280,7 @@ function coat() {
       if (side < 0) th = Math.PI * 2 - th;
       return coatPoint(th, y, 0.014 + 0.012 * u + 0.01 * smoothstep(0.7, 1.0, v));
     }, { thickness: 0.006 }, axisInside);
-    parts.push({ name: 'lapel' + side, raw: lap, mat: 'Coat', colorFn: (p, n) => mix(coatColor(p, n), C.coatHi, 0.12), weights: torsoW, opts: { jitter: 0.2, uvScale: 2.4 } });
+    parts.push({ name: 'lapel' + side, raw: lap, mat: 'Coat', colorFn: (p, n) => mix(coatColor(p, n), C.coatHi, 0.12), weights: torsoW, opts: COAT_TRIM });
   }
   // turned-up collar around the back of the neck
   const collar = ogrid(40, 4, (u, v) => {
@@ -280,7 +290,7 @@ function coat() {
     // standing up round the neck to just under the beard, its front ends still showing beside the scarf
     return [Math.sin(th) * r * 1.1, lerp(1.49, 1.6, v) - 0.015 * v * front, -0.024 + Math.cos(th) * r];
   }, { thickness: 0.008 }, () => [0, 1.54, -0.02]);
-  parts.push({ name: 'coatCollar', raw: collar, mat: 'Coat', colorFn: coatColor, weights: neckChain, opts: { jitter: 0.2, uvScale: 2.4 } });
+  parts.push({ name: 'coatCollar', raw: collar, mat: 'Coat', colorFn: coatColor, weights: neckChain, opts: COAT_TRIM });
 
   // hood bunched round the back of the neck and over the shoulders, behind the collar (as painted, it shows behind
   // his shoulders from the front; at the back the hair falls onto it)
@@ -294,7 +304,7 @@ function coat() {
     const lump = 0.012 * Math.sin(th * 3 + v * 17) + 0.009 * fbm(th, v * 8, 3.3, 2);
     return [r + lump, (r + lump) * 0.8];
   });
-  parts.push({ name: 'hood', raw: hood.raw, mat: 'Coat', colorFn: coatColor, weights: chainWeights(['Spine2', 'Neck'], { end: 'Head', blend: 0.05 }), opts: { jitter: 0.2, uvScale: 2.4 } });
+  parts.push({ name: 'hood', raw: hood.raw, mat: 'Coat', colorFn: coatColor, weights: chainWeights(['Spine2', 'Neck'], { end: 'Head', blend: 0.05 }), opts: COAT_TRIM });
 
   // sleeves (left; mirrored)
   const a0 = [0.115, 1.43, -0.012];
@@ -308,11 +318,14 @@ function coat() {
     return [r + wr, (r + wr) * 0.95];
   };
   const sleeve = tube(sleevePts, 26, 36, sleeveR);
-  const sleeveColor = (p, n) => mix(C.coat, C.coatHi, clamp(n[1], 0, 1) * 0.4);
-  parts.push({ name: 'sleeve', raw: sleeve.raw, mat: 'Coat', colorFn: sleeveColor, weights: armChain, mirror: true, opts: { jitter: 0.2, uvScale: 2.4, facetSize: 0.05, crumple: [0.008, 22] } });
+  const sleeveColor = (p, n) => {
+    const c = mix(C.coat, C.coatHi, clamp(n[1], 0, 1) * 0.25);
+    return mix(c, C.wear, clamp(smoothstep(0.0, 0.6, fbm(p[0] * 4 + 3.1, p[1] * 3, p[2] * 4, 3)) * 0.3, 0, 0.4));
+  };
+  parts.push({ name: 'sleeve', raw: sleeve.raw, mat: 'Coat', colorFn: sleeveColor, weights: armChain, mirror: true, opts: { ...COAT_OPTS, crumple: [0.008, 18, [1, 1, 1]] } });
   const cuffPts = [[sEnd[0] - ARM_DIR[0] * 0.075, sEnd[1] - ARM_DIR[1] * 0.075, sEnd[2]], [sEnd[0] + ARM_DIR[0] * 0.004, sEnd[1] + ARM_DIR[1] * 0.004, sEnd[2]]];
   const cuff = tube(cuffPts, 26, 4, (v, th) => [0.079 + 0.003 * Math.sin(th * 3), 0.075], { thickness: 0.008 });
-  parts.push({ name: 'coatCuff', raw: cuff.raw, mat: 'Coat', colorFn: (p, n) => mix(sleeveColor(p, n), C.coatHi, 0.15), weights: armChain, mirror: true, opts: { jitter: 0.2, uvScale: 2.4 } });
+  parts.push({ name: 'coatCuff', raw: cuff.raw, mat: 'Coat', colorFn: (p, n) => mix(sleeveColor(p, n), C.coatHi, 0.15), weights: armChain, mirror: true, opts: COAT_TRIM });
 
   // flap patch pockets at both hips
   for (const side of [1, -1]) {
@@ -350,53 +363,68 @@ function disc(c, n, r, h) {
 }
 
 // ---------------- scarf ----------------
+// a long rust-brown knitted scarf wound loosely three times round the base of his neck (the throat still shows above
+// it), its two ends hanging in layers down his chest on his left under the strap, a lighter open-weave one over a
+// darker one, both fringed, to the belly
+const SC = { rust: srgb('#5E4C3A'), rustDark: srgb('#352820'), tan: srgb('#7E6C52'), tanDark: srgb('#54463A'), fringe: srgb('#8E7A5E') };
 function scarf() {
-  // wrapped round the neck in two loose loops, the upper one bunched up under the jaw
-  const loop = (wrapC, tiltA, R0, r0, ph) => (p) => {
-    const q = [p[0] - wrapC[0], p[1] - wrapC[1], p[2] - wrapC[2]];
-    const cy = Math.cos(tiltA), sy = Math.sin(tiltA);
-    const y = q[1] * cy - q[2] * sy, z = q[1] * sy + q[2] * cy; // tilted: front sits lower
-    const ang = Math.atan2(q[0], z);
-    const R = R0 + 0.012 * smoothstep(0.5, 1, Math.cos(ang));
-    const rr = r0 + 0.012 * smoothstep(0.3, 1, Math.cos(ang)) + 0.005 * Math.sin(ang * 5 + ph) + 0.004 * Math.sin(ang * 11 + ph);
-    return Math.hypot(Math.hypot(q[0], z) - R, y * 1.1) - rr;
+  const parts = [];
+  const scarfW = (p) => (p[1] > 1.4 ? neckChain(p) : torsoChain(p));
+  // the wraps: tilted rolls (front lower), each lumpy and creased where the knit bunches
+  const roll = (c, tilt, Rx, Rz, r0, ph, sag) => (p) => {
+    const q = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+    const cy = Math.cos(tilt), sy = Math.sin(tilt);
+    let y = q[1] * cy - q[2] * sy;
+    const z = q[1] * sy + q[2] * cy;
+    const ang = Math.atan2(q[0] / Rx, z / Rz), front = smoothstep(0.2, 1, Math.cos(ang));
+    y += sag * front; // the front of each loop hangs lower and looser
+    const rr = r0 * (1 + 0.25 * front) * (1 + 0.14 * Math.sin(ang * 4 + ph) + 0.08 * Math.sin(ang * 9 + ph * 2));
+    const ell = Math.hypot(q[0] / Rx, z / Rz);
+    return Math.hypot((ell - 1) * Math.min(Rx, Rz), y * (1.25 - 0.25 * front)) - rr;
   };
-  const loopLo = loop([0, 1.478, -0.004], 0.16, 0.084, 0.03, 1);
-  const loopHi = loop([0, 1.528, -0.01], 0.2, 0.07, 0.026, 2.5);
-  const wrapF = (p) => smin(loopLo(p), loopHi(p), 0.016);
-  const throatLump = ellipsoid([0.008, 1.47, 0.11], [0.055, 0.04, 0.034]);
-  const knot = ellipsoid([0.03, 1.425, 0.128], [0.034, 0.03, 0.026]);
-  // hanging ends: flattened ribbons down the chest to the belly on his left (+X)
-  const ribbon = (pts, w) => (p) => {
-    let d = Infinity;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1];
-      const pa = [p[0] - a[0], p[1] - a[1], (p[2] - a[2]) * 3.2];
-      const ba = [b[0] - a[0], b[1] - a[1], (b[2] - a[2]) * 3.2];
-      const h = clamp((pa[0] * ba[0] + pa[1] * ba[1] + pa[2] * ba[2]) / (ba[0] ** 2 + ba[1] ** 2 + ba[2] ** 2), 0, 1);
-      d = Math.min(d, (Math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h, pa[2] - ba[2] * h) - w) / 2.6);
-    }
-    return d;
-  };
-  const endA = ribbon([[0.04, 1.42, 0.13], [0.07, 1.3, 0.15], [0.086, 1.17, 0.152], [0.094, 1.03, 0.146]], 0.03);
-  const endB = ribbon([[0.012, 1.42, 0.13], [0.03, 1.3, 0.149], [0.04, 1.19, 0.15], [0.046, 1.08, 0.144]], 0.026);
-  const ends = (p) => Math.min(endA(p), endB(p)) - 0.003 * fbm(p[0] * 60, p[1] * 60, p[2] * 60, 2);
+  // (three distinct rolls: their fronts hang to different depths, so the layers cross at the front)
+  const r1 = roll([0, 1.45, -0.01], 0.34, 0.102, 0.1, 0.017, 1.0, 0.03);
+  const r2 = roll([0, 1.478, -0.012], 0.24, 0.09, 0.089, 0.017, 2.6, 0.014);
+  const r3 = roll([0, 1.503, -0.016], 0.14, 0.081, 0.08, 0.016, 4.1, 0.0);
+  // where the ends come out of the wraps: a loose, flattened gathered bunch at the front on his left
+  const bunch = ellipsoid([0.04, 1.425, 0.122], [0.032, 0.026, 0.016]);
+  const wrapF = (p) => smin(Math.min(r1(p), r2(p), r3(p)), bunch(p), 0.01) - 0.0025 * fbm(p[0] * 70, p[1] * 70, p[2] * 70, 2);
+  const wrapRaw = sdfMesh(wrapF, [-0.15, 1.36, -0.13], [0.15, 1.56, 0.17], 0.0038, { targetTris: 9000, maxError: 0.002 });
+  const crease = (p) => smoothstep(0.006, 0.0, Math.min(Math.abs(r1(p) - r2(p)), Math.abs(r2(p) - r3(p)))); // dark between the rolls
+  parts.push({ name: 'scarf', raw: wrapRaw, mat: 'Knit', colorFn: (p, n) => {
+    let c = mix(SC.rust, SC.rustDark, smoothstep(-0.3, 0.7, noise3(p[0] * 60, p[1] * 60, p[2] * 60)) * 0.45);
+    c = mix(c, SC.rustDark, crease(p) * 0.85);
+    return mix(c, SC.tan, clamp(n[1], 0, 1) * 0.2);
+  }, weights: scarfW, opts: { sdf: wrapF, facet: 0.4, jitter: 0.12, uvScale: 14, knife: [0.03, 0.18, 1] } });
+
+  // the hanging ends: soft strips with lengthwise folds, gathered narrow where they leave the wraps
+  const ends = [
+    { pts: [[0.05, 1.445, 0.112], [0.068, 1.38, 0.14], [0.078, 1.27, 0.15], [0.083, 1.15, 0.151], [0.086, 1.03, 0.148]], W: 0.072, col: [SC.rust, SC.rustDark], ph: 0.4, fr: 9 },
+    { pts: [[0.01, 1.44, 0.116], [0.024, 1.37, 0.148], [0.036, 1.27, 0.158], [0.043, 1.16, 0.16], [0.047, 1.075, 0.158]], W: 0.058, col: [SC.tan, SC.tanDark], ph: 2.1, fr: 7 },
+  ];
   const tassels = [];
-  for (let i = 0; i < 7; i++) {
-    const xa = 0.094 + (i - 3) * 0.014, xb = 0.046 + (i - 3) * 0.012;
-    tassels.push(roundCone([xa, 1.02, 0.147], [xa + 0.004 * Math.sin(i * 2), 0.955 - 0.01 * (i % 2), 0.143], 0.0035, 0.0018));
-    if (i < 6) tassels.push(roundCone([xb, 1.07, 0.145], [xb + 0.004 * Math.cos(i), 1.015 - 0.009 * (i % 3), 0.141], 0.0032, 0.0016));
+  for (const e of ends) {
+    const fr = curveFrame(e.pts);
+    const at = (u, v) => {
+      const f = fr(v);
+      const w = e.W * (0.45 + 0.55 * smoothstep(0.0, 0.3, v));
+      const fold = (0.007 * Math.sin(u * Math.PI * 2.3 + v * 4 + e.ph) + 0.003 * Math.sin(u * Math.PI * 5.2 + e.ph * 3)) * (0.5 + 0.5 * smoothstep(0, 0.3, v));
+      const s = (u - 0.5) * w;
+      return [f.p.x + f.S.x * s + f.N.x * fold, f.p.y + f.S.y * s + f.N.y * fold, f.p.z + f.S.z * s + f.N.z * fold];
+    };
+    const raw = ogrid(10, 34, at, { thickness: 0.005 }, (p) => [p[0], p[1], p[2] - 0.05]);
+    const [c0, c1] = e.col;
+    parts.push({ name: 'scarfEnd', raw, mat: 'Knit', colorFn: (p, n) => mix(mix(c0, c1, smoothstep(-0.2, 0.8, noise3(p[0] * 50, p[1] * 35, p[2] * 50)) * 0.5), c1, clamp(-n[1], 0, 1) * 0.3), weights: torsoChain, opts: { jitter: 0.12, uvScale: 14, knife: [0.03, 0.15, 1.8] } });
+    // fringe along the bottom edge
+    for (let i = 0; i < e.fr; i++) {
+      const u = (i + 0.5) / e.fr, a = at(u, 0.995), L = 0.05 + 0.015 * Math.sin(i * 2.7 + e.ph);
+      tassels.push(roundCone(a, [a[0] + 0.006 * Math.sin(i * 1.9 + e.ph), a[1] - L, a[2] - 0.004], 0.0028, 0.0012));
+    }
   }
-  const fringe = union(0.0, ...tassels);
-  const bulk = (p) => smin(smin(wrapF(p), throatLump(p), 0.02), knot(p), 0.015) - 0.003 * fbm(p[0] * 50, p[1] * 50, p[2] * 50, 2);
-  const f = (p) => Math.min(smin(bulk(p), ends(p), 0.012), fringe(p));
-  const raw = sdfMesh(f, [-0.16, 0.93, -0.14], [0.17, 1.6, 0.2], 0.0042, { targetTris: 10000, maxError: 0.003 });
-  const colorFn = (p, n) => {
-    let c = mix(C.scarf, C.scarfDark, smoothstep(-0.2, 0.6, noise3(p[0] * 90, p[1] * 90, p[2] * 90)) * 0.6);
-    c = mix(c, srgb('#A06A40'), clamp(n[1], 0, 1) * 0.3);
-    return fringe(p) < 0.0015 ? mix(c, srgb('#9A6A42'), 0.5) : c;
-  };
-  return [{ name: 'scarf', raw, mat: 'Knit', colorFn, weights: (p) => (p[1] > 1.4 ? neckChain(p) : torsoChain(p)), opts: { sdf: f, facet: 0.45, jitter: 0.12, uvScale: 9 } }];
+  const fringeF = union(0.0, ...tassels);
+  const fringeRaw = sdfMesh(fringeF, [-0.02, 0.94, 0.11], [0.14, 1.09, 0.19], 0.0016, { targetTris: 3000, maxError: 0.002 });
+  parts.push({ name: 'scarfFringe', raw: fringeRaw, mat: 'Knit', colorFn: () => SC.fringe, weights: torsoChain, opts: { sdf: fringeF, facet: 0.3, jitter: 0.15, uvScale: 14 } });
+  return parts;
 }
 
 // ---------------- satchel, strap, brooch ----------------

@@ -90,23 +90,54 @@ export function makeTextures() {
     for (let i = 0; i < s; i += 4) { ctx.fillStyle = '#000'; ctx.fillRect(i, 0, 1, s); ctx.fillRect(0, i, s, 1); }
     ctx.globalAlpha = 1;
   });
-  // loose hand-woven knit (scarf, knit layer): chunky threads with dark gaps between them
+  // crumpled waxed canvas as a normal map: irregular flat planes (Voronoi cells, taller than wide so they hang),
+  // each tilted its own way, with straight hard edges between them, like the palette-knife planes in the paintings
+  T.canvasN = canvasTex(1024, (ctx, s) => {
+    const r = rng(29), n = 8, cell = s / n;
+    const pts = [], tilt = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      pts.push([(i + 0.15 + r() * 0.7) * cell, (j + 0.15 + r() * 0.7) * cell]);
+      const a = r() * Math.PI * 2, m = 0.12 + r() * 0.38;
+      tilt.push([Math.cos(a) * m, Math.sin(a) * m]);
+    }
+    const img = ctx.createImageData(s, s), d = img.data;
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
+      let b1 = Infinity, b2 = Infinity, k1 = 0;
+      for (let dj = -2; dj <= 2; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = (ci + di + n) % n, jj = (cj + dj + n) % n, k = jj * n + ii;
+        const px = pts[k][0] + (ci + di - ii) * cell, py = pts[k][1] + (cj + dj - jj) * cell;
+        const dd = (px - x) ** 2 + ((py - y) * 0.6) ** 2;
+        if (dd < b1) { b2 = b1; b1 = dd; k1 = k; } else if (dd < b2) b2 = dd;
+      }
+      // a slight crease along each edge
+      const e = Math.sqrt(b2) - Math.sqrt(b1), cr = e < 4 ? (1 - e / 4) * 0.25 : 0;
+      let [tx, ty] = tilt[k1];
+      tx += (r() - 0.5) * 0.04 + cr * 0.5; ty += (r() - 0.5) * 0.04;
+      const l = Math.hypot(tx, ty, 1), o = (y * s + x) * 4;
+      d[o] = Math.round((tx / l * 0.5 + 0.5) * 255); d[o + 1] = Math.round((ty / l * 0.5 + 0.5) * 255); d[o + 2] = Math.round((1 / l * 0.5 + 0.5) * 255); d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { srgb: false });
+  // loose hand knit (scarf, knit layer): columns of V-stitches, open gaps between them, uneven yarn
   T.knit = canvasTex(512, (ctx, s) => {
-    const r = rng(37); fill(ctx, s, 0.35);
-    const n = 22, st = s / n;
-    for (let j = 0; j < n; j++)
-      for (let i = 0; i < n; i++) {
-        const x = i * st, y = j * st, over = (i + j) % 2;
-        for (const dir of [0, 1]) {
-          const g = 0.78 + r() * 0.24 - (dir === over ? 0 : 0.12);
+    const r = rng(37); fill(ctx, s, 0.3);
+    const cols = 16, rows = 22, cw = s / cols, rh = s / rows;
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const x = (i + 0.5) * cw + (r() - 0.5) * cw * 0.12, y = (j + 0.5) * rh + (r() - 0.5) * rh * 0.12;
+        for (const side of [-1, 1]) {
+          const g = 0.7 + r() * 0.3 - (r() < 0.06 ? 0.3 : 0);
           const c = Math.round(255 * Math.min(1, g));
           ctx.fillStyle = `rgb(${c},${c},${c})`;
-          const jx = (r() - 0.5) * st * 0.18, jy = (r() - 0.5) * st * 0.18;
-          if (dir === 0) ctx.fillRect(x + jx, y + st * 0.2 + jy, st * 1.0, st * 0.6);
-          else ctx.fillRect(x + st * 0.2 + jx, y + jy, st * 0.6, st * 1.0);
+          wrapDraw(ctx, s, x, y, cw, (px, py) => {
+            ctx.beginPath();
+            ctx.ellipse(px + side * cw * 0.2, py, cw * 0.2, rh * 0.62, -side * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          });
         }
       }
-    strokes(ctx, s, r, { count: 400, len: 16, width: 2, light: 1.0, dark: 0.45, alpha: 0.25 });
+    strokes(ctx, s, r, { count: 500, len: 14, width: 1.5, light: 1.0, dark: 0.4, alpha: 0.25 });
   });
   // plaid shirt (actual colours)
   T.plaid = canvasTex(512, (ctx, s) => {
@@ -163,7 +194,7 @@ export function makeMaterials(T) {
   // dry hair: almost no specular sheen (a plastic sheen over every lock would lift its darks and look wet)
   M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12 });
   std('Eye', null, { roughness: 0.22 });
-  std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide });
+  std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.45, 0.45) });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
   std('Shirt', T.plaid, { roughness: 0.9, side: THREE.DoubleSide });
   std('Trousers', T.cloth, { roughness: 0.9, side: THREE.DoubleSide });

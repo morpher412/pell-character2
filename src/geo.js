@@ -1,6 +1,6 @@
 // Mesh helpers: parametric grids (lofts), SDF meshes, facet colouring, per-facet triplanar UVs.
 import * as THREE from 'three';
-import { surfaceNets, noise3 } from './sdf.js';
+import { surfaceNets, noise3, hash3 } from './sdf.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 
 export function srgb(hex) {
@@ -191,7 +191,7 @@ function finalizeIndexed(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJi
   return geo;
 }
 
-function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitter = 0.03, uvScale = 3, smooth = false, facetSize = 0, sdf = null, facet = 0.25, gridFacet = 0.15, crumple = null, uvFn = null } = {}) {
+function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitter = 0.03, uvScale = 3, smooth = false, facetSize = 0, sdf = null, facet = 0.25, gridFacet = 0.15, crumple = null, knife = null, uvFn = null } = {}) {
   let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(raw.positions), 3));
   geo.setIndex(raw.indices);
@@ -225,6 +225,32 @@ function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitte
   const cnt = P.length / 3;
   const col = new Float32Array(cnt * 3), uv = new Float32Array(cnt * 2);
   const seed = facetSeed++ * 17.13;
+  // palette-knife planes: the surface split into irregular (Voronoi) patches, each tilted its own way and given its
+  // own value, so worn cloth reads as crumpled, angular strokes of paint (hard edges between the patches)
+  const cellVal = knife ? new Float32Array(cnt / 3) : null;
+  if (knife) {
+    const [cs, tilt, sy = 1] = knife, si = (seed * 31) | 0;
+    for (let t = 0; t < cnt; t += 3) {
+      const cx = (P[t * 3] + P[t * 3 + 3] + P[t * 3 + 6]) / 3 / cs, cy = (P[t * 3 + 1] + P[t * 3 + 4] + P[t * 3 + 7]) / 3 / (cs * sy), cz = (P[t * 3 + 2] + P[t * 3 + 5] + P[t * 3 + 8]) / 3 / cs;
+      const xi = Math.floor(cx), yi = Math.floor(cy), zi = Math.floor(cz);
+      let bd = Infinity, id = [0, 0, 0];
+      for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = xi + dx, Y = yi + dy, Z = zi + dz;
+        const px = X + hash3(X, Y, Z + si), py = Y + hash3(X + 71, Y, Z + si), pz = Z + hash3(X, Y + 37, Z + si);
+        const d = (px - cx) ** 2 + (py - cy) ** 2 + (pz - cz) ** 2;
+        if (d < bd) { bd = d; id = [X, Y, Z]; }
+      }
+      const r = [hash3(id[0] + 5, id[1], id[2] + si) * 2 - 1, hash3(id[0], id[1] + 11, id[2] + si) * 2 - 1, hash3(id[0], id[1], id[2] + 17 + si) * 2 - 1];
+      cellVal[t / 3] = hash3(id[0] + 3, id[1] + 7, id[2] + 13 + si) * 2 - 1;
+      for (let k = 0; k < 3; k++) {
+        const v = (t + k) * 3;
+        const d = r[0] * Nn[v] + r[1] * Nn[v + 1] + r[2] * Nn[v + 2];
+        const x = Nn[v] + tilt * (r[0] - d * Nn[v]), y = Nn[v + 1] + tilt * (r[1] - d * Nn[v + 1]), z = Nn[v + 2] + tilt * (r[2] - d * Nn[v + 2]);
+        const l = Math.hypot(x, y, z) || 1;
+        Nn[v] = x / l; Nn[v + 1] = y / l; Nn[v + 2] = z / l;
+      }
+    }
+  }
   for (let t = 0; t < cnt; t += 3) {
     // face normal for projection
     const ax = P[t * 3 + 3] - P[t * 3], ay = P[t * 3 + 4] - P[t * 3 + 1], az = P[t * 3 + 5] - P[t * 3 + 2];
@@ -235,7 +261,7 @@ function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitte
     const fs = facetSize || 0.04;
     const jn = noise3(cx / fs + seed, cy / fs, cz / fs) * 0.6 + noise3(cx * 97.1, cy * 89.3, cz * 83.7 + seed) * 0.4;
     const hn = noise3(cx / fs + 5.3, cy / fs - seed, cz / fs);
-    const val = 1 + jn * jitter;
+    const val = 1 + (knife ? jn * 0.4 + cellVal[t / 3] * 0.6 : jn) * jitter;
     for (let k = 0; k < 3; k++) {
       const v = t + k;
       const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
