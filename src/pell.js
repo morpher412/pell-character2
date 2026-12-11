@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finalize, mirrorMesh } from './geo.js';
 import { buildSkeleton, applyWeights, chainWeights, single } from './rig.js';
-import { buildHair } from './hair.js';
-import { buildHead, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, BUST_CAM, HC, HS, HAIR_CC } from './head.js';
+import { buildHair, capEdge } from './hair.js';
+import { buildHead, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, faceUV, earMask, BUST_CAM, HC, HS, HAIR_CC } from './head.js';
+import { noise3 } from './sdf.js';
 import { bakeBust, projectColors } from './bake.js';
 import { buildHand } from './hands.js';
 import { buildClothes } from './clothes.js';
@@ -115,6 +116,25 @@ function relightHair(g, mass = 0.65) {
   }
 }
 const toLocal = (p) => [(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS];
+// the hair cap's edge takes on the colour of the face under it (from the baked face texture), fading over half a
+// centimetre with a little irregularity, so skin and hair meet softly instead of along the cap's outline
+function softenCapEdge(g, faceCanvas) {
+  const W = faceCanvas.width, H = faceCanvas.height, px = faceCanvas.getContext('2d').getImageData(0, 0, W, H).data;
+  const s2l = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const P = g.attributes.position.array, C = g.attributes.color.array;
+  const MAP = 0.78; // the strand map's mean in the cap's band (linear)
+  for (let i = 0; i < P.length; i += 3) {
+    const l = toLocal([P[i], P[i + 1], P[i + 2]]);
+    const n = noise3(l[0] * 160, l[1] * 160, l[2] * 40);
+    const t = Math.min(1, Math.max(0, sm(-0.01, -0.006, capEdge(l)) + 0.05 * n));
+    if (t <= 0) continue;
+    const [u, v] = faceUV(l[0], l[1], l[2]);
+    const x = Math.min(W - 1, Math.max(0, Math.round(u * W))), y = Math.min(H - 1, Math.max(0, Math.round((1 - v) * H))), k = (x + y * W) * 4;
+    for (let ch = 0; ch < 3; ch++) C[i + ch] += (s2l(px[k + ch]) / MAP - C[i + ch]) * t;
+  }
+  g.attributes.color.needsUpdate = true;
+}
 export function buildPell({ withClothes = true, paint = null } = {}) {
   const T = makeTextures();
   const M = makeMaterials(T);
@@ -175,21 +195,24 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
         // the far side of the face as painted ends at his hair: keep the painted hair off the far cheek
         paintMask: (u, v) => sm(farEdge(v) + 30, farEdge(v) - 12, u) * skin(u, v),
         fillW: (u, v) => 1 - core(u, v),
-        mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)),
+        mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)) * (1 - earMask(l)),
       }).ratio;
       M.Face.map.needsUpdate = true;
     },
     opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
   const hair = buildHair();
-  addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { relightHair(g, 0); capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
+  addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { relightHair(g, 0); if (paint) softenCapEdge(g, M.Face.map.image); capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
   addPart({
     name: 'hair', raw: hair.locks, mat: 'Hair', weights: single('Head'),
     post: (g) => {
-      relightHair(g);
+      relightHair(g, 0.85);
       // where the bust shows it, the painting's own hair colour (golden lit locks, the grey streak) over that
-      if (paint) projectColors([g], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, ...LIGHTS, delight: 1, floor: 0.12, gain: [1.5, 1.72, 1.98], strength: 0.3, rad: 1,
-        // (the painted hair ends at his jaw: below it the bust shows the coat and hood)
-        paintMask: (u, v) => 1 - Math.min(1, Math.max(0, (v - 365) / 30)) });
+      if (!paint) return;
+      const skin = skinMask(paint.width, paint.height, 10, 6);
+      projectColors([g], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, pw: [hair.locks.projW], ...LIGHTS, delight: 1, floor: 0.12, gain: [1.5, 1.72, 1.98], strength: 0.3, rad: 1,
+        // (the painted hair ends at his jaw: below it the bust shows the coat and hood; and never the painted skin,
+        // which the locks' roots at the hairline would take on)
+        paintMask: (u, v) => (1 - Math.min(1, Math.max(0, (v - 365) / 30))) * (1 - skin(u, v)) });
     },
     opts: { jitter: 0.05, hueJitter: 0, facetSize: 0.012, indexed: true },
   });

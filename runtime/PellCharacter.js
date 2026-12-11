@@ -43,6 +43,8 @@ export class PellCharacter {
         o.receiveShadow = shadows && !['Face', 'Eye', 'Eyelids', 'Hair'].includes(o.material.name);
         // skinned meshes move away from their bind-pose bounds; avoid popping out of view
         o.frustumCulled = false;
+        // the hair ribbons' cut-out edges, smoothed by the multisampling (needs an antialiased renderer)
+        if (o.material.name === 'Hair') o.material.alphaToCoverage = true;
         if (o.morphTargetDictionary && 'EyesClosed' in o.morphTargetDictionary) this.lids = o;
       }
     });

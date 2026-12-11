@@ -99,7 +99,59 @@ function tilted(c, r, a) {
   return (p) => { const x = p[0] - c[0], y = p[1] - c[1]; return e([ca * x + sa * y, -sa * x + ca * y, p[2] - c[2]]); };
 }
 
-export function headSDF() {
+// ---------- the ears ----------
+// ear-local coordinates: u forward and v up in the ear's plane (its long axis leaning back), w out of it (the plane
+// turned so its back edge stands off the head)
+const EAR_C = [0.082, -0.019, -0.02], EAR_LEAN = 0.25, EAR_FLARE = 0.35;
+function earLocal(p) {
+  const s = p[0] < 0 ? -1 : 1, ex = (p[0] - s * EAR_C[0]) * s, ey = p[1] - EAR_C[1], ez = p[2] - EAR_C[2];
+  const v = ey * Math.cos(EAR_LEAN) - ez * Math.sin(EAR_LEAN), u0 = ey * Math.sin(EAR_LEAN) + ez * Math.cos(EAR_LEAN);
+  const w = ex * Math.cos(EAR_FLARE) + u0 * Math.sin(EAR_FLARE), u = u0 * Math.cos(EAR_FLARE) - ex * Math.sin(EAR_FLARE);
+  return [u, v, w];
+}
+// the outline (ru narrower toward the lobe) and a point on it at fraction k of the way out, by angle (0 front, pi/2 top)
+const earRu = (v) => 0.0155 * lerp(0.72, 1.05, smoothstep(-0.03, 0.01, v)), EAR_RV = 0.03;
+function earArc(u, v, w, k, w0, r, a0, a1) {
+  const ru = earRu(v) * k, rv = EAR_RV * k;
+  let th = Math.atan2(v / rv, u / ru);
+  if (th < -Math.PI / 2) th += Math.PI * 2; // angles from -90 deg (bottom) round over the top to 270 deg
+  const t = Math.min(a1, Math.max(a0, th)), end = Math.min(1, Math.abs(th - t) * 3);
+  const rr = r * (1 - 0.6 * smoothstep(0.7, 1, Math.min(1, Math.abs(th - (a0 + a1) / 2) / ((a1 - a0) / 2))));
+  return Math.hypot(u - ru * Math.cos(t), v - rv * Math.sin(t), w - w0) - rr + end * 0.004;
+}
+// helix rim, antihelix ridge, the bowl of the concha, tragus and lobe on a thin plate
+function earSDF(p) {
+  const [u, v, w] = earLocal(p);
+  const q = Math.hypot(u / earRu(v), v / EAR_RV), dOut = (q - 1) * Math.min(earRu(v), EAR_RV);
+  const th = 0.0028 + 0.0025 * smoothstep(0.0, 0.012, u);
+  let d = Math.max(dOut, Math.abs(w) - th);
+  d = smax(d, -ellipsoid([-0.002, 0.004, 0.0048], [0.0115, 0.022, 0.0034])([u, v, w]), 0.0015); // scapha and fossa
+  d = smax(d, -ellipsoid([0.0025, -0.005, 0.0058], [0.0075, 0.0105, 0.006])([u, v, w]), 0.002); // concha
+  d = smin(d, earArc(u, v, w, 0.9, 0.0012, 0.0028, 0.5, 4.4), 0.0015); // helix
+  d = smin(d, earArc(u - 0.001, v - 0.003, w, 0.55, 0.0012, 0.0018, 0.4, 3.9), 0.0015); // antihelix
+  d = smin(d, ellipsoid([0.0115, -0.006, 0.0015], [0.003, 0.004, 0.0028])([u, v, w]), 0.0015); // tragus
+  d = smin(d, ellipsoid([-0.001, -0.025, 0.0], [0.0062, 0.0075, 0.0036])([u, v, w]), 0.003); // lobe
+  return d;
+}
+// 0..1 on the ear (it keeps its own paint: the bust's projection does not reach it)
+export function earMask(p) {
+  const [u, v, w] = earLocal(p);
+  return smoothstep(1.35, 1.1, Math.hypot(u / earRu(v), v / EAR_RV)) * smoothstep(-0.008, -0.004, w);
+}
+// 0..1 how deep in the ear's hollows (concha, the groove inside the rim), and 0..1 on the rim
+export function earShade(p) {
+  const [u, v, w] = earLocal(p);
+  if (Math.abs(u) > 0.03 || Math.abs(v) > 0.045 || w < -0.01 || w > 0.012) return [0, 0, 0];
+  const q = Math.hypot(u / earRu(v), v / EAR_RV);
+  const concha = smoothstep(1.2, 0.5, Math.hypot((u - 0.0025) / 0.0075, (v + 0.005) / 0.0105));
+  const groove = smoothstep(0.12, 0.0, Math.abs(q - 0.76)) * smoothstep(-0.02, 0.0, v);
+  const rim = smoothstep(0.78, 0.92, q) * smoothstep(1.08, 0.98, q);
+  const behind = smoothstep(0.0, -0.004, w) * smoothstep(1.1, 0.6, q);
+  return [Math.max(concha, groove * 0.7), rim, behind];
+}
+
+// simpleEar: the ears as plain bumps, the surface the hair is combed over (src/hair.js) and kept clear of
+export function headSDF({ simpleEar = false } = {}) {
   const cranium = ellipsoid([0, 0.035, -0.016], [0.077, 0.095, 0.1]);
   const occiput = ellipsoid([0, 0.0, -0.045], [0.064, 0.072, 0.068]);
   const forehead = ellipsoid([0, 0.052, 0.028], [0.063, 0.05, 0.056]);
@@ -119,7 +171,6 @@ export function headSDF() {
   const upperLip = ellipsoid([0, -0.0485, 0.0895], [0.022, 0.0055, 0.0062]);
   const lowerLip = ellipsoid([0, -0.0568, 0.0855], [0.019, 0.0048, 0.006]);
   const smileCheek = ellipsoid([-0.041, -0.016, 0.066], [0.017, 0.013, 0.013]);
-  const ear = (s) => ellipsoid([s * 0.076, -0.019, -0.02], [0.009, 0.028, 0.016]);
   const neck = roundCone([0, -0.045, -0.032], [0, -0.215, -0.022], 0.05, 0.057);
   const adam = ellipsoid([0, -0.128, 0.025], [0.011, 0.015, 0.011]);
 
@@ -158,8 +209,8 @@ export function headSDF() {
     d = smin(d, smileCheek(p), 0.02);
     d = smin(d, nose(p), 0.007);
     d = smin(d, lips(pl), 0.005);
-    d = smin(d, ear(1)(p), 0.007);
-    d = smin(d, ear(-1)(p), 0.007);
+    if (simpleEar) for (const s of [1, -1]) d = smin(d, ellipsoid([s * 0.076, -0.019, -0.02], [0.009, 0.028, 0.016])(p), 0.007);
+    else d = smin(d, earSDF(p), 0.004);
     d = smin(d, neck(p), 0.03);
     d = smin(d, adam(p), 0.012);
     // closed lips: only a fine crease along the mouth line
@@ -196,8 +247,13 @@ export function headColor(p) {
   );
   c = mix(c, C.skinRed, red * 0.45);
   // the ears: warm and shaded, darker in the hollow (they face the key light and would read as pale strips)
-  const earQ = Math.hypot((ax - 0.08) / 0.012, (y + 0.019) / 0.03, (z + 0.02) / 0.02);
-  if (earQ < 1.6) c = mix(c, C.skinDark, smoothstep(1.6, 0.9, earQ) * 0.45 + smoothstep(0.7, 0.2, Math.hypot((y + 0.016) / 0.03, (z + 0.018) / 0.016)) * 0.3);
+  {
+    const [hollow, rim, behind] = earShade(p);
+    // (as painted: warm and a little shaded overall, redder on the thin rim, dark in the hollows)
+    c = mix(c, scale3(C.skinRed, 0.52), earMask(p) * 0.72);
+    c = mix(c, C.skinRed, rim * 0.35);
+    c = mix(c, scale3(C.skinDark, 0.6), hollow * 0.7 + behind * 0.3);
+  }
   if (z > 0.03) {
     // deep-set eyes: darker sockets under the brow ridge
     const eo = Math.hypot((ax - EYE.x) / 0.024, (y - EYE.y - 0.003) / 0.016);
@@ -258,7 +314,7 @@ export function faceUV(x, y, z) {
 export function buildHead() {
   const f = headSDF();
   const scaled = (p) => f([p[0] / HS, p[1] / HS, p[2] / HS]) * HS;
-  const raw = sdfMesh(scaled, [-0.1, -0.215, -0.13], [0.1, 0.14, 0.135], 0.0018, { targetTris: 28000, maxError: 0.002 });
+  const raw = sdfMesh(scaled, [-0.1, -0.215, -0.13], [0.1, 0.14, 0.135], 0.0014, { targetTris: 32000, maxError: 0.0015 });
   const world = mapPoints(raw, (q) => [q[0] + HC[0], q[1] + HC[1], q[2] + HC[2]]);
   const color = (p) => headColor([(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS]);
   const sdf = (p) => scaled([p[0] - HC[0], p[1] - HC[1], p[2] - HC[2]]);

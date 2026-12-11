@@ -167,13 +167,27 @@ export function makeTextures() {
     strokes(ctx, s, r, { count: 700, len: 22, width: 12, light: 1.0, dark: 0.6, alpha: 0.2 });
     strokes(ctx, s, r, { count: 260, len: 14, width: 2, light: 1.0, dark: 1.0, alpha: 0.25 }); // light scratches
   });
-  // hair: long streaks
+  // hair: a strip of fine strands for the hair ribbons, u across (opaque in the middle, parting into single strands
+  // toward both edges: alpha-tested, so a lock's edge breaks up into hairs), v along the hair. Near-white: the
+  // colour is in the vertex colours.
   T.hair = canvasTex(512, (ctx, s) => {
-    const r = rng(79); fill(ctx, s, 1.0);
-    // fine strands running along v (the UVs follow each lock): a near-white detail map (the colour is in the
-    // vertex colours), single darker hairs, not wood grain
-    strokes(ctx, s, r, { count: 3600, len: 200, width: 1.6, light: 1.0, dark: 0.5, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.06 });
-    strokes(ctx, s, r, { count: 1600, len: 160, width: 1.1, light: 1.0, dark: 0.9, alpha: 0.35, angle: Math.PI / 2, angleJitter: 0.08 });
+    const r = rng(79);
+    ctx.clearRect(0, 0, s, s);
+    ctx.fillStyle = 'rgb(232,232,232)';
+    ctx.fillRect(s * 0.28, 0, s * 0.44, s);
+    for (let i = 0; i < 1400; i++) {
+      const x = r() * s, e = Math.abs(x / s - 0.5) * 2;
+      const keep = Math.pow(1 - Math.min(1, Math.max(0, (e - 0.4) / 0.6)), 0.8);
+      if (r() > keep) continue;
+      const g = Math.round(255 * (0.88 + 0.12 * e * r()));
+      ctx.fillStyle = `rgb(${g},${g},${g})`;
+      ctx.fillRect(x, 0, 0.8 + r() * 2.2, s);
+    }
+    // (single darker and lighter hairs over it, keeping its alpha)
+    ctx.globalCompositeOperation = 'source-atop';
+    strokes(ctx, s, r, { count: 2600, len: 220, width: 1.4, light: 1.0, dark: 0.55, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.02 });
+    strokes(ctx, s, r, { count: 1200, len: 180, width: 1.0, light: 1.0, dark: 0.95, alpha: 0.35, angle: Math.PI / 2, angleJitter: 0.02 });
+    ctx.globalCompositeOperation = 'source-over';
   });
   // metal: brushed
   T.metal = canvasTex(256, (ctx, s) => {
@@ -192,7 +206,8 @@ export function makeMaterials(T) {
   std('Skin', T.skin, { roughness: 0.7 });
   std('Hair', T.hair, { roughness: 0.88 });
   // dry hair: almost no specular sheen (a plastic sheen over every lock would lift its darks and look wet)
-  M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12 });
+  // (ribbons, their edges cut out of the strand map; each ribbon has its own back faces, see src/hair.js)
+  M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12, alphaTest: 0.5, alphaToCoverage: true });
   std('Eye', null, { roughness: 0.22 });
   std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });

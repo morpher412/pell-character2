@@ -62,8 +62,13 @@ function sphTable(NA, NE, e0, e1, fn) {
   };
 }
 
+// the cap's edge (head-local; < 0 under the cap): a little in front of the hairline (its edge fades into the skin, see
+// src/pell.js), kept off the ears and sideburns
+const capOff = (p) => Math.max(0.05 - Math.abs(p[0]), p[1] - 0.012 - 0.006 * Math.sin(p[2] * 180 + 1) - 0.003 * Math.sin(p[2] * 430), -0.05 - p[2]);
+export const capEdge = (p) => Math.max(hairRegion(p, false) - 0.004, -capOff(p));
+
 export function buildHair() {
-  const head = headSDF();
+  const head = headSDF({ simpleEar: true });
   const surfR = sphTable(128, 72, -1.25, 1.5, (d) => surfDist(head, CC, d));
   const azOf = (d) => Math.atan2(d[0], d[2]), elOf = (d) => Math.asin(clamp(d[1], -1, 1));
   const EAR = [1.62, -0.57]; // the ears' direction from CC: |azimuth|, elevation
@@ -112,10 +117,12 @@ export function buildHair() {
   };
   const outward = (p) => norm(sub(p, [CC[0], Math.min(p[1], CC[1] + 0.02), CC[2]]));
 
-  const P = [], I = [], CO = [], UV = [];
-  // one tapered strand along path(t) (t 0..1): width w (across, in the surface), thickness h (off the head),
-  // offsets in the frame (side, out) as functions of t, colour col with its shading
-  function strand(pts, { w, h, K = 18, M = 4, col, root = 0.55, tip = 1.15, gold = 0, grow = 0, off = () => [0, 0], from = 0, to = 1, taper = 0.3 }) {
+  const P = [], I = [], CO = [], UV = [], PJ = []; // PJ: how much of the bust painting's colour each vertex may take
+  // one tapered strand along path(t) (t 0..1): a ribbon of width w lying in the surface, its middle raised by h (a soft
+  // lock, not a tube; seen from both sides), offsets in the frame (side, out) as functions of t, colour col with its
+  // shading. Its UVs run across the strand map (span: how much of its width; the map parts into single hairs toward
+  // its edges) and along the hair.
+  function strand(pts, { w, h, K = 18, col, root = 0.55, tip = 1.15, gold = 0, grow = 0, off = () => [0, 0], from = 0, to = 1, taper = 0.3, span = 1, proj = 1 }) {
     const base = P.length / 3, uo = rnd() * 4;
     const cen = [], frame = [];
     for (let k = 0; k <= K; k++) {
@@ -133,8 +140,8 @@ export function buildHair() {
       const [, nr, bn] = frame[k];
       // full width a little after the root, tapering to a fine point
       const prof = Math.min(1, (from > 0 ? 0 : 0.3) + u * (from > 0 ? 4 : 7)) * (1 - 0.92 * Math.pow(smoothstep(taper, 1, u), 1.3)) * (1 + grow * smoothstep(0.2, 0.7, t));
-      for (let m = 0; m < M; m++) {
-        const th = (m / M) * Math.PI * 2, cx = Math.cos(th), sy = Math.sin(th);
+      for (let m = 0; m < 3; m++) {
+        const cx = m - 1, sy = m === 1 ? 1 : 0;
         const q = add(add(cen[k], scl(bn, cx * w * 0.5 * prof)), scl(nr, sy * h * 0.5 * Math.min(1, prof * 1.4)));
         P.push(...q);
         // deep in the mane (near the scalp) dark, gold toward the outer tips on the sunlit side
@@ -142,23 +149,23 @@ export function buildHair() {
         const depth = smoothstep(0.003, 0.03, r - surfR(dq));
         const lit = smoothstep(0.45, 0.85, dot(dq, SUN)) * depth * smoothstep(0.35, 0.9, t) * gold;
         const bd = pts.band ? pts.band[Math.round(clamp(t, 0, 1) * (pts.band.length - 1))] : 0;
-        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * (sy < 0 ? 1 + 0.25 * sy : 1) * lerp(0.52, 1.45, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
+        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * lerp(0.68, 1.3, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
         const c = mix(col, COL.gold, lit);
         CO.push(c[0] * shade, c[1] * shade, c[2] * shade);
-        UV.push(uo + (m / M) * 0.12, acc * 4);
+        UV.push(0.5 + cx * 0.5 * span, uo + acc * 4);
       }
     }
-    const tipV = P.length / 3;
-    const [tn] = frame[K];
-    P.push(...add(cen[K], scl(tn, 0.0015)));
-    const c = mix(col, COL.gold, 0.4 * gold);
-    CO.push(c[0] * tip, c[1] * tip, c[2] * tip); UV.push(uo, acc * 5 + 0.01);
+    // (front facing out along nr; the back a copy of its own vertices, wound the other way: its normals are turned out
+    // with the mane's below, so a ribbon seen from behind is lit like its front, not dark)
+    const nv = (K + 1) * 3, back = base + nv;
+    P.push(...P.slice(base * 3, back * 3)); CO.push(...CO.slice(base * 3, back * 3)); UV.push(...UV.slice(base * 2, back * 2));
+    for (let k = 0; k < nv * 2; k++) PJ.push(proj);
     for (let k = 0; k < K; k++)
-      for (let m = 0; m < M; m++) {
-        const a = base + k * M + m, b = base + k * M + ((m + 1) % M), cc = a + M, dd = b + M;
-        I.push(a, cc, b, b, cc, dd);
+      for (let m = 0; m < 2; m++) {
+        const a = k * 3 + m, b = a + 1, cc = a + 3, dd = b + 3;
+        I.push(base + a, base + b, base + cc, base + b, base + dd, base + cc);
+        I.push(back + a, back + cc, back + b, back + b, back + cc, back + dd);
       }
-    for (let m = 0; m < M; m++) I.push(base + K * M + m, tipV, base + K * M + ((m + 1) % M));
   }
   // waves: neighbouring clumps wave together (phase from where they grow, a fixed wavelength along the hair),
   // across the surface and off it, so the mane forms loose S-waves
@@ -182,9 +189,10 @@ export function buildHair() {
   function clump(pts, { w, h, n = 2, col, spread = 0.55, gold = 0, tip = 1.15, root = 0.55, grow = 0, grey = 0 }) {
     for (let i = 0; i < n; i++) {
       const o = n === 1 ? 0 : i / (n - 1) - 0.5, ow = R(-0.15, 0.15), oo = R(-0.3, 0.3);
-      const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = n === 1 ? w : w * R(0.55, 0.72);
+      // (ribbons wider than the old tubes, their cut-out edges part into hairs; of uneven width)
+      const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = (n === 1 ? w : w * R(0.45, 0.9)) * 1.8;
       strand(pts, {
-        w: ww, h: Math.min(h, ww * 0.8), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(18 * (to - from))), gold, tip, root, grow,
+        w: ww, h: Math.min(h, ww * 0.3), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(18 * (to - from))), gold, tip, root, grow,
         off: (t) => [w * (o * 0.5 + ow) * 0.6 + w * (o * spread + ow) * smoothstep(0.3, 1, t), h * oo * smoothstep(0.2, 1, t)],
       });
     }
@@ -217,7 +225,7 @@ export function buildHair() {
     const n = noise3(p[0] * 28 + 3.1, p[1] * 28, p[2] * 28 - 1.7);
     let c = mix(COL.dark, COL.mid, smoothstep(-0.45, 0.45, n));
     c = mix(c, COL.warm, 0.5 * smoothstep(-0.15, -0.6, d[0]) * smoothstep(-0.5, 0.3, noise3(p[0] * 40 - 5, p[1] * 40, p[2] * 40)));
-    return scl(c, R(0.7, 1.25));
+    return scl(c, R(0.84, 1.12));
   };
   const greyed = (c, g) => (g > 0 ? mix(c, rnd() < 0.5 ? COL.grey : COL.silver, clamp(g, 0, 0.92)) : c);
   for (const { d, p, edge } of roots) {
@@ -263,13 +271,13 @@ export function buildHair() {
     const pts = waved(path.pts, p, R(0.007, 0.012) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.35 * hang), lerp(R(0.08, 0.12), R(0.08, 0.11), hang));
     // grey: the streak, and salt and pepper through the sides (more on his right) and a little on top
     // (the streak a soft lock: grey mixed through brown, its edges fading into the dark mane around it)
-    const col = streak ? scl(greyed(baseCol(p, d), R(0.42, 0.76)), R(0.68, 0.98)) : baseCol(p, d);
+    const col = streak ? scl(greyed(baseCol(p, d), R(0.3, 0.62)), R(0.68, 0.98)) : baseCol(p, d);
     // salt and pepper: single grey strands through the sides (more on his right), a few on top
     const grey = streak ? 0.3 : side * (p[0] < 0 ? 0.2 : 0.14) + 0.03 + (temple ? 0.2 : 0);
     clump(pts, {
       w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front) * (farT ? 1.45 : 1), h: R(0.006, 0.009) * (streak ? 0.6 : 1), n: streak || farT || rnd() < 0.35 ? 3 : 2, col, grey,
       gold: streak ? 0 : rnd() < (d[0] < -0.2 ? 0.55 : 0.25) ? R(0.5, 0.9) : 0, tip: streak ? 1.05 : 1.15, root: edge ? 0.75 : 0.55,
-      grow: 0.7 * flare(norm(sub(pts[pts.length - 1], CC))),
+      grow: 0.3 * flare(norm(sub(pts[pts.length - 1], CC))),
     });
   }
   // the forelock: dark locks from the front hairline on his right falling forward over the top of his forehead and
@@ -285,7 +293,7 @@ export function buildHair() {
         lift: (u, dd, s) => 0.002 + H * (1 - Math.exp(-s / 0.015)) + 0.006 * Math.sin(Math.PI * Math.min(1, u * 1.3)) });
       if (!path) continue;
       const pts = waved(path.pts, p, R(0.003, 0.006), R(0.05, 0.08));
-      strand(pts, { w: R(0.0025, 0.0045), h: 0.0018, K: 14, M: 3, col: mix(COL.dark, COL.mid, R(0.2, 0.9)), gold: R(0.6, 1), root: 0.7, tip: 1.35, taper: 0.15 });
+      strand(pts, { w: R(0.0025, 0.0045), h: 0.0012, K: 14, span: 0.6, col: mix(COL.dark, COL.mid, R(0.2, 0.9)), gold: R(0.6, 1), root: 0.7, tip: 1.35, taper: 0.15 });
     }
   }
   // fine flyaway strands on top and over his right temple, catching the light
@@ -296,12 +304,9 @@ export function buildHair() {
     const v0 = norm([d[0] * 0.8 + R(-0.4, 0.4), R(0.0, 0.8), -1]);
     const H = R(0.012, 0.025);
     const path = trace(d, v0, { L: R(0.06, 0.13), yEnd: -0.08, grav: R(2, 8), drift: R(-1, 1), lift: (u, dd, s) => 0.004 + H * (1 - Math.exp(-s / 0.02)) + 0.012 * u * u });
-    if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.0007, 0.0012), h: 0.0008, K: 16, M: 3, gold: 1, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
+    if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.0007, 0.0012), h: 0.0004, K: 16, span: 0.15, gold: 1, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
   }
 
-  // the cap's edge (kept off the ears and sideburns, below)
-  const capOff = (p) => Math.max(0.05 - Math.abs(p[0]), p[1] - 0.012 - 0.006 * Math.sin(p[2] * 180 + 1) - 0.003 * Math.sin(p[2] * 430), -0.05 - p[2]);
-  const capEdge = (p) => Math.max(hairRegion(p, true) + 0.004, -capOff(p));
   // the hairline: fine short hairs lying close on the skin across the cap's edge, combed the way the locks go, so hair
   // and skin meet in strokes as painted, not along the edge of a shell
   {
@@ -311,17 +316,17 @@ export function buildHair() {
       if (d[1] < -0.7 || d[2] < -0.6) continue;
       const p = add(CC, scl(d, surfR(d)));
       const b = capEdge(p);
-      if (b > 0.0015 || b < -0.008 || onEar(p) || p[2] < -0.035 || p[1] < -0.005) continue;
+      if (b > -0.0065 || b < -0.016 || onEar(p) || p[2] < -0.035 || p[1] < -0.005 || (Math.abs(p[0]) < 0.04 && p[1] > 0.05)) continue;
       if (pts0.some((q) => Math.hypot(...sub(q.p, p)) < 0.0024)) continue;
       pts0.push({ d, p, b });
     }
     for (const { d, p, b } of pts0) {
       const top = smoothstep(0.35, 0.85, d[1]), front = smoothstep(0.3, 0.8, d[2]);
       const v0 = norm([(p[0] < 0.012 ? -1 : 1) * (0.25 * top + 0.35 * front) + R(-0.3, 0.3), lerp(0.15, 0.6, front) - (p[1] < 0.02 ? 0.5 : 0), -1]);
-      const path = trace(d, v0, { L: R(0.012, 0.028) * (b > 0 ? 0.7 : 1), yEnd: -0.2, grav: 0, stiff: 0.1, ear: false, lift: (u) => 0.0006 + 0.0016 * u });
+      const path = trace(d, v0, { L: R(0.012, 0.028) * (b > -0.008 ? 0.7 : 1), yEnd: -0.2, grav: 0, stiff: 0.1, ear: false, lift: (u) => 0.0004 + 0.0007 * u });
       if (!path) continue;
       const g = p[0] < -0.045 && p[1] > 0.02 ? R(0.4, 0.8) : p[1] < 0.03 ? R(0.1, 0.4) : rnd() < 0.15 ? R(0.3, 0.6) : 0;
-      strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0008, 0.0014), h: 0.0006, K: 6, M: 3, col: greyed(mix(COL.mid, COL.warm, R(0.0, 0.4)), g), root: 1.0, tip: 1.15, taper: 0.0 });
+      strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0008, 0.0014), h: 0.0004, K: 6, span: 0.15, col: greyed(mix(COL.dark, COL.mid, R(0.1, 0.5)), g), root: 1.0, tip: 1.1, taper: 0.0, proj: 0 });
     }
   }
 
@@ -352,7 +357,7 @@ export function buildHair() {
               if (dd < cell) occ += 1 - dd / cell;
             }
           }
-      const k = lerp(1, 0.6, smoothstep(0, 8, occ));
+      const k = lerp(1, 0.68, smoothstep(0, 16, occ)); // (every ribbon vertex is there twice, front and back)
       CO[v * 3] *= k; CO[v * 3 + 1] *= k; CO[v * 3 + 2] *= k;
     }
   }
@@ -361,23 +366,29 @@ export function buildHair() {
   // (thinning to nothing at its edge, so skin and hair meet without a step; kept off the ears and the sideburns,
   // where the skin shows between the short hairs as painted)
   const cap = (p) => {
-    const r = hairRegion(p, true) + 0.004;
-    return smax(smax(head(p) - lerp(0.0005, 0.0035, smoothstep(0, 0.016, -r)), r, 0.003), -capOff(p), 0.004);
+    const r = capEdge(p);
+    return smax(smax(head(p) - lerp(0.0003, 0.0035, smoothstep(0.006, 0.022, -r)), r, 0.003), -capOff(p), 0.004);
   };
-  const capRaw = sdfMesh(cap, [-0.1, -0.1, -0.13], [0.1, 0.14, 0.12], 0.003, { targetTris: 6000, maxError: 0.002 });
+  const capRaw = sdfMesh(cap, [-0.1, -0.1, -0.13], [0.1, 0.14, 0.12], 0.002, { targetTris: 16000, maxError: 0.0008 });
   const capCol = [], capUV = [];
   for (let i = 0; i < capRaw.positions.length; i += 3) {
     const p = [capRaw.positions[i], capRaw.positions[i + 1], capRaw.positions[i + 2]];
     // (thin hair over skin toward its edge, so the cap never ends in a hard dark line on the skin)
     const b = capEdge(p);
     // (and as flat-lying hair, not a dark helmet: mid to dark brown in broad patches)
-    const hc = mix(COL.dark, COL.mid, smoothstep(-0.4, 0.5, noise3(p[0] * 30 + 3.1, p[1] * 30, p[2] * 30 - 1.7)) * 0.7);
+    // (mid brown like the ribbons over it, grey under the streak: the gaps between locks are not black)
+    let hc = mix(COL.dark, COL.mid, 0.35 + 0.55 * smoothstep(-0.4, 0.5, noise3(p[0] * 30 + 3.1, p[1] * 30, p[2] * 30 - 1.7)));
+    if (p[0] < -0.045 && p[1] > 0.03 && p[1] < 0.088 && p[2] > -0.035) hc = mix(hc, COL.grey, 0.3);
     capCol.push(...mix(srgb('#4A3426'), hc, smoothstep(0.0, 0.01, -b)));
-    capUV.push(Math.atan2(p[0], p[1] + 0.2) * 7, Math.atan2(-p[2], p[1] + 0.2) * 2.2);
+    // (in the strand map's opaque middle: the cap has no cut-out edge)
+    capUV.push(0.5 + 0.1 * clamp(Math.atan2(p[0], p[1] + 0.2) / 1.2, -1, 1), Math.atan2(-p[2], p[1] + 0.2) * 2.2);
+    // (its last few millimetres sink under the skin, where it has the skin's colour (src/pell.js): no rim of its own)
+    const sink = 0.002 * smoothstep(-0.007, -0.002, b), dn = norm(sub(p, CC));
+    for (let a = 0; a < 3; a++) capRaw.positions[i + a] -= dn[a] * sink;
   }
   const toWorld = (q) => [q[0] * HS + HC[0], q[1] * HS + HC[1], q[2] * HS + HC[2]];
   const locks = mapPoints({ positions: P, indices: I }, toWorld);
-  locks.colors = CO; locks.uvs = UV;
+  locks.colors = CO; locks.uvs = UV; locks.projW = PJ;
   const capW = mapPoints({ positions: Array.from(capRaw.positions), indices: capRaw.indices }, toWorld);
   capW.colors = capCol; capW.uvs = capUV;
   return { locks, cap: capW };
