@@ -152,7 +152,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
 
 // Projects the painting onto vertex colours (the hair): seen from the painting's viewpoint, unoccluded, facing it.
 // geos: geometries to colour; occluders: all geometries for the depth test; pw[i]: optional per-vertex weights.
-export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], lights = [], hemi = null, delight = 0.5, gain = [1, 1, 1], strength = 1, centre = null }) {
+export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], lights = [], hemi = null, delight = 0.5, gain = [1, 1, 1], strength = 1, centre = null, floor = 0, rad = 2, paintMask = () => 1 }) {
   const R = paintRot(cam.yaw, cam.pitch, cam.roll);
   const PW = paint.width, PH = paint.height, depth = new Float32Array(PW * PH).fill(-1e9);
   const project = (geo) => {
@@ -183,25 +183,29 @@ export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], l
   };
   const s2l = (x) => { x = Math.min(255, Math.max(0, x)) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
   const pix = paint.data;
-  // average over a few pixels: the painted strands are finer than the locks
+  // average over a few pixels (the painted strands are finer than the locks), weighted by alpha: the cut-out's
+  // transparent pixels hold pure red, which must never bleed into the hair
   const sample = (u, v) => {
     const o = [0, 0, 0, 0];
     let cnt = 0;
-    for (let dy = -2; dy <= 2; dy += 2)
-      for (let dx = -2; dx <= 2; dx += 2) {
+    for (let dy = -rad; dy <= rad; dy += rad || 1)
+      for (let dx = -rad; dx <= rad; dx += rad || 1) {
         const x = Math.min(PW - 1, Math.max(0, Math.round(u + dx))), y = Math.min(PH - 1, Math.max(0, Math.round(v + dy)));
-        const k = (x + y * PW) * 4;
-        for (let c = 0; c < 4; c++) o[c] += pix[k + c];
-        cnt++;
+        const k = (x + y * PW) * 4, a = pix[k + 3] / 255;
+        for (let c = 0; c < 3; c++) o[c] += pix[k + c] * a;
+        o[3] += pix[k + 3]; cnt += a;
       }
-    return o.map((x) => x / cnt);
+    return [o[0] / (cnt || 1), o[1] / (cnt || 1), o[2] / (cnt || 1), o[3] / (rad ? 9 : 1)];
   };
   // painted hair, not painted skin: skin is the saturated orange of mid to high brightness
   const hairLike = (c) => {
     const lum = (c[0] + c[1] + c[2]) / 3, mx = Math.max(c[0], c[1], c[2]), sat = mx > 0 ? (mx - Math.min(c[0], c[1], c[2])) / mx : 0;
     const gr = c[1] / (c[0] + 1);
-    return 1 - sstep(0.48, 0.6, sat) * sstep(85, 110, lum) * (1 - sstep(190, 220, lum)) * sstep(0.7, 0.64, gr);
+    // (the golden lit hair is as saturated, but has almost no blue)
+    return 1 - sstep(0.48, 0.6, sat) * sstep(85, 110, lum) * (1 - sstep(190, 220, lum)) * sstep(0.7, 0.64, gr) * sstep(0.22, 0.3, c[2] / (c[0] + 1));
   };
+  // (the irradiance divided out never below `floor` x that of an upward surface: no glare in the deep shadows)
+  const Eup = [0, 1, 2].map((ch) => irr([0, 1, 0], ch));
   geos.forEach((geo, gi) => {
     const { U, V, Z } = project(geo), N = geo.attributes.normal.array, C = geo.attributes.color.array, n = U.length;
     for (let v = 0; v < n; v++) {
@@ -211,14 +215,14 @@ export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], l
       const vis = sstep(0.014, 0.007, depth[k] - Z[v]);
       if (vis <= 0) continue;
       const c = sample(U[v], V[v]);
-      const ok = sstep(60, 230, c[3]) * sstep(0.02, -0.1, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1)) * hairLike(c);
-      const w = strength * vis * ok * sstep(-0.1, 0.35, f) * (pw[gi] ? pw[gi][v] : 1);
+      const ok = sstep(200, 245, c[3]) * sstep(0.02, -0.1, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1)) * hairLike(c);
+      const w = strength * vis * ok * sstep(-0.1, 0.35, f) * (pw[gi] ? pw[gi][v] : 1) * paintMask(U[v], V[v]);
       if (w <= 0) continue;
       // light divided out against the mane's overall direction (centre given) rather than each lock's own normal
       let ln = nn;
       if (centre) { const l = toLocal([geo.attributes.position.array[v * 3], geo.attributes.position.array[v * 3 + 1], geo.attributes.position.array[v * 3 + 2]]); const d = [l[0] - centre[0], l[1] - centre[1], l[2] - centre[2]], m = Math.hypot(...d) || 1; ln = d.map((x) => x / m); }
       for (let ch = 0; ch < 3; ch++) {
-        const al = (s2l(c[ch]) / Math.pow(Math.max(irr(ln, ch), 0.05), delight)) * gain[ch];
+        const al = (s2l(c[ch]) / Math.pow(Math.max(irr(ln, ch), 0.05, floor * Eup[ch]), delight)) * gain[ch];
         C[v * 3 + ch] += (al - C[v * 3 + ch]) * w;
       }
     }

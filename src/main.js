@@ -58,19 +58,21 @@ let pell = null;
 // thin teal rim (render look): a fresnel edge on the side facing the rim light, instead of a back light
 // that would flood every back-facing surface teal
 const rimUniforms = { rimDir: { value: new THREE.Vector3() }, rimColor: { value: new THREE.Color('#4fd1c5').multiplyScalar(1.1) } };
-function addRim(mat) {
+function addRim(mat, e0 = 0.72, k = 1, guard = false) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, rimUniforms);
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'uniform vec3 rimDir; uniform vec3 rimColor;\nvoid main() {')
       .replace('#include <opaque_fragment>', `{
         vec3 V = normalize(vViewPosition);
-        float edge = 1.0 - clamp(dot(normal, V), 0.0, 1.0);
+        float edge = (1.0 - clamp(dot(normal, V), 0.0, 1.0))${guard ? ' * smoothstep(-0.12, 0.0, dot(normal, V))' : ''};
         float side = clamp(dot(normal, rimDir) * 1.2 + 0.1, 0.0, 1.0);
-        if (gl_FrontFacing) outgoingLight += rimColor * smoothstep(0.72, 0.97, edge) * side * (0.3 + 0.7 * diffuseColor.rgb);
+        if (gl_FrontFacing) outgoingLight += rimColor * smoothstep(${e0.toFixed(2)}, 0.97, edge) * side * ${k.toFixed(2)} * (0.3 + 0.7 * diffuseColor.rgb);
       }
       #include <opaque_fragment>`);
   };
+  // (three.js caches programs by the onBeforeCompile source: each rim variant needs its own key)
+  mat.customProgramCacheKey = () => `rim-${e0}-${k}-${guard}`;
   mat.needsUpdate = true;
 }
 const camera = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
@@ -164,7 +166,9 @@ window.api = {
     const t0 = performance.now();
     pell = buildPell({ paint: paintData, ...opts });
     scene.add(pell.group);
-    for (const m of Object.values(pell.meshes)) addRim(m.material);
+    // the hair's normals follow the whole mane: only its outer edge catches the rim, less of it, and never the
+    // inside of the mane where those normals face away from the camera
+    for (const m of Object.values(pell.meshes)) m.material.name === 'Hair' ? addRim(m.material, 0.93, 0.35, true) : addRim(m.material);
     return { ms: Math.round(performance.now() - t0), tris: pell.tris, stats: pell.stats };
   },
   lights(mode) {

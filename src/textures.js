@@ -138,10 +138,11 @@ export function makeTextures() {
   });
   // hair: long streaks
   T.hair = canvasTex(512, (ctx, s) => {
-    const r = rng(79); fill(ctx, s, 0.72);
-    // long strands running along v (the UVs follow the sweep of the hair), with lighter sunlit strands on top
-    strokes(ctx, s, r, { count: 3200, len: 170, width: 2.5, light: 0.95, dark: 0.4, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.12 });
-    strokes(ctx, s, r, { count: 1400, len: 130, width: 1.5, light: 1.0, dark: 0.85, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.15 });
+    const r = rng(79); fill(ctx, s, 1.0);
+    // fine strands running along v (the UVs follow each lock): a near-white detail map (the colour is in the
+    // vertex colours), single darker hairs, not wood grain
+    strokes(ctx, s, r, { count: 3600, len: 200, width: 1.6, light: 1.0, dark: 0.5, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.06 });
+    strokes(ctx, s, r, { count: 1600, len: 160, width: 1.1, light: 1.0, dark: 0.9, alpha: 0.35, angle: Math.PI / 2, angleJitter: 0.08 });
   });
   // metal: brushed
   T.metal = canvasTex(256, (ctx, s) => {

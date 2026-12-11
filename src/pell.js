@@ -20,6 +20,9 @@ const LIGHTS = {
   lights: [{ dir: [-1.8, 3.4, 2.6], c: lin('#ffc894', 5.0) }, { dir: [2, 1.2, 3], c: lin('#b08a6a', 0.45) }, { dir: [-0.5, 3, -3], c: lin('#9a7a5e', 2.0) }],
   hemi: { sky: lin('#7a6250', 1.1), ground: lin('#2a1e16', 1.1) },
 };
+const RIM_LIGHT = { dir: [1.6, 1.6, -3.4], c: lin('#4fd1c5', 0.3) };
+// the light in the bust paintings (head-local): from the upper left, further to his right side than the render's key
+const PAINT_LIGHT = (() => { const d = [-0.75, 0.55, 0.37], m = Math.hypot(...d); return d.map((v) => v / m); })();
 // the painted face's far (viewer's right) edge in the 1254px neutral bust: [y, x] pairs
 const FAR_EDGE = [[100, 832], [200, 845], [250, 830], [280, 816], [320, 818], [350, 805], [380, 795], [400, 782], [440, 760], [470, 740]];
 const farEdge = (v) => {
@@ -82,9 +85,36 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
   addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
   addPart({
     name: 'hair', raw: hair.locks, mat: 'Hair', weights: single('Head'),
-    // the painting's hair colour (golden lit locks, the grey streak) where the bust shows it
-    post: (g) => paint && projectColors([g, capGeo], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, pw: [hair.locks.projW, null], ...LIGHTS, delight: 0.5, gain: [1.25, 1.3, 1.42], strength: 1, centre: HAIR_CC }),
-    opts: { jitter: 0.08, facetSize: 0.012, indexed: true },
+    // shaded as one soft mass: each strand's normal mostly the mane's outward direction (not its own tube), bent a
+    // little toward the key so the whole mane catches its light as in the paintings (no black undersides). The
+    // hair's colours are as painted: the render lights' colour and shading divided out per channel (as for the
+    // face), and the paintings' light, from the upper left and further to his right side, put in
+    post: (g) => {
+      const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array;
+      // (with the teal rim light too: the paintings' far side is dark hair with only a thin teal edge)
+      const LD = [...LIGHTS.lights, RIM_LIGHT].map((l) => { const m = Math.hypot(...l.dir); return { d: l.dir.map((v) => v / m), c: l.c }; });
+      const irr = (n, ch) => LD.reduce((e, l) => e + l.c[ch] * Math.max(0, n[0] * l.d[0] + n[1] * l.d[1] + n[2] * l.d[2]), LIGHTS.hemi.ground[ch] + (LIGHTS.hemi.sky[ch] - LIGHTS.hemi.ground[ch]) * (0.5 + 0.5 * n[1]));
+      const tgt = (n) => 0.12 + 3.5 * Math.max(0, n[0] * PAINT_LIGHT[0] + n[1] * PAINT_LIGHT[1] + n[2] * PAINT_LIGHT[2]);
+      const up = [0, 1, 0], Eup = [0, 1, 2].map((ch) => irr(up, ch)), Tup = tgt(up), GAIN = [1.5, 1.72, 1.98];
+      const KB = LD[0].d.map((v) => v * 0.45);
+      for (let i = 0; i < P.length; i += 3) {
+        const l = toLocal([P[i], P[i + 1], P[i + 2]]);
+        const o = [l[0] - HAIR_CC[0], l[1] - Math.min(l[1], HAIR_CC[1] + 0.02), l[2] - HAIR_CC[2]];
+        const ol = Math.hypot(...o) || 1;
+        const n = [N[i] * 0.35 + (o[0] / ol) * 0.65 + KB[0], N[i + 1] * 0.35 + (o[1] / ol) * 0.65 + KB[1], N[i + 2] * 0.35 + (o[2] / ol) * 0.65 + KB[2]];
+        const nl = Math.hypot(...n) || 1;
+        N[i] = n[0] / nl; N[i + 1] = n[1] / nl; N[i + 2] = n[2] / nl;
+        const nn = [N[i], N[i + 1], N[i + 2]], t = Math.min(2.5, tgt(nn) / Tup);
+        // (the boost is limited in brightness only: the light's hue, warm key or teal rim, is always divided out)
+        const E = [0, 1, 2].map((ch) => irr(nn, ch)), lum = E[0] + E[1] + E[2], f = Math.max(1, (0.25 * (Eup[0] + Eup[1] + Eup[2])) / Math.max(lum, 1e-4));
+        for (let ch = 0; ch < 3; ch++) C[i + ch] *= (GAIN[ch] * t) / Math.max(E[ch] * f, 1e-3);
+      }
+      // where the bust shows it, the painting's own hair colour (golden lit locks, the grey streak) over that
+      if (paint) projectColors([g], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, ...LIGHTS, delight: 1, floor: 0.12, gain: [1.5, 1.72, 1.98], strength: 0.95, rad: 1,
+        // (the painted hair ends at his jaw: below it the bust shows the coat and hood)
+        paintMask: (u, v) => 1 - Math.min(1, Math.max(0, (v - 365) / 30)) });
+    },
+    opts: { jitter: 0.05, hueJitter: 0, facetSize: 0.012, indexed: true },
   });
   for (const s of [1, -1]) {
     const eye = buildEye(s);

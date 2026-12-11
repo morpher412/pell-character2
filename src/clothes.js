@@ -276,19 +276,21 @@ function coat() {
   const collar = ogrid(40, 4, (u, v) => {
     const th = lerp(-2.25, 2.25, u) + Math.PI;
     const front = smoothstep(0.3, 0.8, Math.cos(th));
-    const r = lerp(0.1, 0.128, v) + 0.005 * Math.sin(u * 20);
-    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.575, v) - 0.03 * v * front, -0.024 + Math.cos(th) * r];
+    const r = lerp(0.1, 0.136, v) + 0.005 * Math.sin(u * 20);
+    // standing up round the neck to just under the beard, its front ends still showing beside the scarf
+    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.6, v) - 0.015 * v * front, -0.024 + Math.cos(th) * r];
   }, { thickness: 0.008 }, () => [0, 1.54, -0.02]);
   parts.push({ name: 'coatCollar', raw: collar, mat: 'Coat', colorFn: coatColor, weights: neckChain, opts: { jitter: 0.2, uvScale: 2.4 } });
 
-  // hood bunched behind the neck
+  // hood bunched round the back of the neck and over the shoulders, behind the collar (as painted, it shows behind
+  // his shoulders from the front; at the back the hair falls onto it)
   const hoodPts = [];
-  for (let i = 0; i <= 8; i++) {
-    const a = lerp(-1.25, 1.25, i / 8);
-    hoodPts.push([Math.sin(a) * 0.16, 1.505 - 0.03 * Math.abs(Math.sin(a)) + 0.005 * Math.cos(a), -0.045 - Math.cos(a) * 0.125]);
+  for (let i = 0; i <= 10; i++) {
+    const a = lerp(-1.5, 1.5, i / 10);
+    hoodPts.push([Math.sin(a) * 0.175, 1.497 + 0.02 * Math.sin(a) ** 2, -0.05 - Math.cos(a) * 0.135]);
   }
-  const hood = tube(hoodPts, 22, 26, (v, th) => {
-    const r = 0.06 * Math.sin(Math.PI * lerp(0.12, 0.88, v)) + 0.012;
+  const hood = tube(hoodPts, 26, 26, (v, th) => {
+    const r = 0.074 * Math.sin(Math.PI * lerp(0.1, 0.9, v)) + 0.014;
     const lump = 0.012 * Math.sin(th * 3 + v * 17) + 0.009 * fbm(th, v * 8, 3.3, 2);
     return [r + lump, (r + lump) * 0.8];
   });
