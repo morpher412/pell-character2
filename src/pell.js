@@ -167,13 +167,14 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
       // the approved neutral bust painting, projected from its own viewpoint, is the face's colour
       if (!paint) return;
       const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-      const skin = skinMask(paint.width, paint.height, 34, 12);
+      const skin = skinMask(paint.width, paint.height, 34, 12), core = skinMask(paint.width, paint.height, 0, 6);
       skinTone = bakeBust(geo, M.Face.map.image, skinFill(paint), BUST_CAM, {
         toLocal,
         ...LIGHTS,
         gain: [1.5, 1.72, 1.98],
         // the far side of the face as painted ends at his hair: keep the painted hair off the far cheek
-        paintMask: (u, v) => sm(farEdge(v) + 2, farEdge(v) - 12, u) * skin(u, v),
+        paintMask: (u, v) => sm(farEdge(v) + 30, farEdge(v) - 12, u) * skin(u, v),
+        fillW: (u, v) => 1 - core(u, v),
         mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)),
       }).ratio;
       M.Face.map.needsUpdate = true;

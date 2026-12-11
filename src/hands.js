@@ -57,7 +57,7 @@ export function buildHand() {
     c = mix(c, C.skinLight, smoothstep(0.0, -0.012, q[1]) * 0.15);
     c = mix(c, C.skinDark, smoothstep(0.004, 0.0, Math.abs(fingerGap(q))) * 0.4);
     const lum = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15;
-    return mix(c, [lum, lum, lum], 0.2);
+    return mix(c, [lum, lum, lum], 0.05);
   };
   function fingerGap(q) {
     // distance-ish to the nearest gap between finger bases (z between the fingers)

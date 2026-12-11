@@ -26,7 +26,7 @@ function raster(W, H, ax, ay, bx, by, cx, cy, cb) {
 
 // geo: finalized head geometry (world positions, normals, uv, color); canvas: the painted face texture (multiplier);
 // paint: ImageData of the bust; toLocal: world -> head-local; mask(local) -> 0..1 extra fade (e.g. below the beard)
-export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, paintMask = () => 1, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
+export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, paintMask = () => 1, fillW = () => 0, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
   const R = paintRot(cam.yaw, cam.pitch, cam.roll);
   const P = geo.attributes.position.array, N = geo.attributes.normal.array, UV = geo.attributes.uv.array, C = geo.attributes.color.array;
   const I = geo.index.array, n = P.length / 3;
@@ -89,6 +89,13 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
   const SW = canvas.width, SH = canvas.height, T = SW * SH;
   const g = canvas.getContext('2d');
   const img = g.getImageData(0, 0, SW, SH), d = img.data, old = d.slice();
+  // the procedural paint's own detail (stubble, hairline strands, wrinkles: the paint over its blur), carried into the
+  // painting where its skin was only filled in (fillW), so the filled skin is not a smooth patch
+  const bc = document.createElement('canvas');
+  bc.width = SW; bc.height = SH;
+  const bg = bc.getContext('2d');
+  bg.filter = `blur(${Math.round(SW / 340)}px)`; bg.drawImage(canvas, 0, 0);
+  const oldB = bg.getImageData(0, 0, SW, SH).data;
   const tpx = (v) => [UV[v * 2] * SW, (1 - UV[v * 2 + 1]) * SH];
   // triangles the face texture covers (inside its UV range, no wrap); vertices of uncovered ones keep their colour
   const nt = I.length / 3, covered = new Uint8Array(nt), outside = new Uint8Array(n);
@@ -123,11 +130,14 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
       if (r < tR[k]) return;
       tR[k] = r;
       const u = IU[a] * w0 + IU[b] * w1 + IU[c] * w2, v = IV[a] * w0 + IV[b] * w1 + IV[c] * w2, z = IZ[a] * w0 + IZ[b] * w1 + IZ[c] * w2;
-      let w = weight(F[a] * w0 + F[b] * w1 + F[c] * w2, u, v, z, MK[a] * w0 + MK[b] * w1 + MK[c] * w2), pc = null, lt = null;
-      if (w > 0) { pc = sample(u, v); w *= paintOK(pc); lt = [0, 1, 2].map((ch) => LT[a * 3 + ch] * w0 + LT[b * 3 + ch] * w1 + LT[c * 3 + ch] * w2); }
+      let w = weight(F[a] * w0 + F[b] * w1 + F[c] * w2, u, v, z, MK[a] * w0 + MK[b] * w1 + MK[c] * w2), pc = null, lt = null, fw = 0;
+      if (w > 0) { pc = sample(u, v); w *= paintOK(pc); lt = [0, 1, 2].map((ch) => LT[a * 3 + ch] * w0 + LT[b * 3 + ch] * w1 + LT[c * 3 + ch] * w2); fw = fillW(u, v); }
       for (let ch = 0; ch < 3; ch++) {
         let want = (C0[a * 3 + ch] * w0 + C0[b * 3 + ch] * w1 + C0[c * 3 + ch] * w2) * LUT[old[k * 4 + ch]];
-        if (w > 0) want += (albedo(pc, lt, ch) - want) * w;
+        if (w > 0) {
+          const det = fw > 0 ? Math.min(1.6, Math.max(0.35, LUT[old[k * 4 + ch]] / Math.max(LUT[oldB[k * 4 + ch]], 1e-3))) : 1;
+          want += (albedo(pc, lt, ch) * (1 + (det - 1) * fw) - want) * w;
+        }
         const vcol = VC[a * 3 + ch] * w0 + VC[b * 3 + ch] * w1 + VC[c * 3 + ch] * w2;
         d[k * 4 + ch] = l2s(want / Math.max(vcol, 1e-3));
       }

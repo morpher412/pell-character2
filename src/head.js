@@ -195,6 +195,9 @@ export function headColor(p) {
     smoothstep(0.02, 0.0, Math.abs(ax - 0.074)) * smoothstep(0.035, 0.02, Math.abs(y)),
   );
   c = mix(c, C.skinRed, red * 0.45);
+  // the ears: warm and shaded, darker in the hollow (they face the key light and would read as pale strips)
+  const earQ = Math.hypot((ax - 0.08) / 0.012, (y + 0.019) / 0.03, (z + 0.02) / 0.02);
+  if (earQ < 1.6) c = mix(c, C.skinDark, smoothstep(1.6, 0.9, earQ) * 0.45 + smoothstep(0.7, 0.2, Math.hypot((y + 0.016) / 0.03, (z + 0.018) / 0.016)) * 0.3);
   if (z > 0.03) {
     // deep-set eyes: darker sockets under the brow ridge
     const eo = Math.hypot((ax - EYE.x) / 0.024, (y - EYE.y - 0.003) / 0.016);

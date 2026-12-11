@@ -83,7 +83,7 @@ export function makeTextures() {
   // waxed canvas: broad knife strokes + faint weave
   T.canvas = canvasTex(1024, (ctx, s) => {
     const r = rng(23); fill(ctx, s, 0.84);
-    patches(ctx, s, r, { count: 900, size: 70, light: 1.08, dark: 0.6, alpha: 0.35 });
+    patches(ctx, s, r, { count: 900, size: 70, light: 1.06, dark: 0.66, alpha: 0.22 });
     strokes(ctx, s, r, { count: 700, len: 90, width: 26, light: 1.0, dark: 0.62, alpha: 0.22 });
     strokes(ctx, s, r, { count: 1600, len: 30, width: 6, light: 1.0, dark: 0.6, alpha: 0.2 });
     ctx.globalAlpha = 0.07;
@@ -142,7 +142,7 @@ export function makeTextures() {
   // plaid shirt (actual colours)
   T.plaid = canvasTex(512, (ctx, s) => {
     const r = rng(41);
-    ctx.fillStyle = '#8C7F6A'; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = '#7A6E5E'; ctx.fillRect(0, 0, s, s);
     const n = 4, step = s / n;
     ctx.globalAlpha = 0.55; ctx.fillStyle = '#5A4A3A';
     for (let i = 0; i < n; i++) { ctx.fillRect(i * step, 0, step * 0.38, s); ctx.fillRect(0, i * step, s, step * 0.38); }
@@ -197,7 +197,7 @@ export function makeMaterials(T) {
   std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
   std('Shirt', T.plaid, { roughness: 0.9, side: THREE.DoubleSide });
-  std('Trousers', T.cloth, { roughness: 0.9, side: THREE.DoubleSide });
+  std('Trousers', T.cloth, { roughness: 0.9, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });
   std('Leather', T.leather, { roughness: 0.7 });
   std('Brass', T.metal, { roughness: 0.42, metalness: 0.75 });
   return M;

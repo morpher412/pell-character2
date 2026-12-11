@@ -7,8 +7,8 @@ import { J, ARM_DIR, chainWeights, blendWeights } from './rig.js';
 const C = {
   coat: srgb('#3C4834'), coatHi: srgb('#5C6042'), coatLo: srgb('#212A21'), grime: srgb('#2A2A1F'), wear: srgb('#463A2B'),
   scarf: srgb('#76513A'), scarfDark: srgb('#523625'), knit: srgb('#4A3A2E'),
-  trousers: srgb('#4A3128'), trousersHi: srgb('#5E4234'), boot: srgb('#3B2A20'), scuff: srgb('#6A5240'), sole: srgb('#221A15'),
-  lace: srgb('#5E4632'), satchel: srgb('#7A5A3A'), strap: srgb('#5A3F28'), brass: srgb('#B08A3A'), button: srgb('#241A14'),
+  trousers: srgb('#3D342D'), trousersHi: srgb('#5C5044'), boot: srgb('#2E2620'), scuff: srgb('#5E5448'), sole: srgb('#1E1814'),
+  lace: srgb('#5E4632'), satchel: srgb('#4E3E30'), strap: srgb('#5A3F28'), brass: srgb('#B08A3A'), button: srgb('#241A14'),
 };
 
 // ---------------- generic helpers ----------------
@@ -101,21 +101,28 @@ const skirtW = (p) => {
 function trousers() {
   const parts = [];
   const hip = J.LeftUpLeg, knee = J.LeftLeg, ankle = J.LeftFoot;
-  const pts = [[hip[0] - 0.005, 1.0, hip[2] + 0.005], [hip[0], hip[1] - 0.15, hip[2] + 0.01], [knee[0], knee[1], knee[2] + 0.005], [ankle[0], 0.26, ankle[2] + 0.02], [ankle[0], 0.12, ankle[2] + 0.025]];
+  const pts = [[hip[0] - 0.005, 1.0, hip[2] + 0.005], [hip[0], hip[1] - 0.15, hip[2] + 0.01], [knee[0], knee[1], knee[2] + 0.005], [ankle[0], 0.28, ankle[2] + 0.02], [ankle[0], 0.165, ankle[2] + 0.025]];
   const prof = (v) => (v < 0.45 ? lerp(0.098, 0.082, v / 0.45) : v < 0.6 ? lerp(0.082, 0.074, (v - 0.45) / 0.15) : lerp(0.074, 0.07, (v - 0.6) / 0.4));
+  // worn, baggy cloth: drag folds down the thigh, creases behind and over the knee, stacked folds above the boot
   const bunch = (v, th) => {
-    const kn = Math.exp(-(((v - 0.53) / 0.06) ** 2));
-    const stack = smoothstep(0.82, 1.0, v);
-    return 0.006 * kn * Math.sin(th * 3 + v * 60) + 0.009 * stack * Math.sin(th * 4 + v * 90) * Math.sin(v * 40) + 0.004 * fbm(th * 2, v * 12, 0.5, 2);
+    const kn = Math.exp(-(((v - 0.53) / 0.07) ** 2));
+    const stack = smoothstep(0.8, 1.0, v);
+    const drag = smoothstep(0.05, 0.25, v) * smoothstep(0.55, 0.4, v);
+    const ridge = (x) => { const s = Math.sin(x); return s > 0 ? s ** 0.7 : -((-s) ** 1.5) * 0.7; };
+    return 0.01 * kn * ridge(th * 3 + v * 60) + 0.013 * stack * ridge(th * 4 + v * 90) * Math.sin(v * 40) + 0.007 * drag * ridge(th * 2 + v * 9 + 0.6)
+      + 0.005 * fbm(th * 2, v * 12, 0.5, 2);
   };
   const leg = tube(pts, 28, 40, (v, th) => { const r = prof(v) + bunch(v, th); return [r * 1.02, r * 0.96]; });
   const colorFn = (p, n) => {
     const v = clamp((1.0 - p[1]) / 0.88, 0, 1);
-    let c = mix(C.trousers, C.trousersHi, clamp(n[1], 0, 1) * 0.5);
+    // (fold crests rubbed lighter, troughs darker)
+    const f = bunch(v, Math.atan2(p[0] - (p[0] > 0 ? hip[0] : -hip[0]), p[2])) / 0.01;
+    let c = mix(C.trousers, f > 0 ? C.trousersHi : srgb('#2E221B'), clamp(Math.abs(f) * 0.35, 0, 0.45));
+    c = mix(c, C.trousersHi, clamp(n[1], 0, 1) * 0.35);
     return mix(c, srgb('#5A4A3E'), smoothstep(0.75, 1.0, v) * 0.35); // dust low on the legs
   };
   const legBlend = (p) => blendWeights(torsoChain, legW, (q) => smoothstep(1.0, 0.86, q[1]))(p);
-  parts.push({ name: 'trouserLeg', raw: leg.raw, mat: 'Trousers', colorFn, weights: legBlend, mirror: true, opts: { jitter: 0.14, uvScale: 3.5, crumple: [0.006, 26, [1, 0.8, 1]] } });
+  parts.push({ name: 'trouserLeg', raw: leg.raw, mat: 'Trousers', colorFn, weights: legBlend, mirror: true, opts: { jitter: 0.16, uvScale: 3.5, crumple: [0.007, 20, [1, 0.45, 1]] } });
   // cargo pocket + flap on the outer thigh: offset patches of the leg surface
   const patch = (t0, t1, th0, th1, out, name) => {
     const g = ogrid(6, 6, (u, v) => leg.at(lerp(t0, t1, v), lerp(th0, th1, u), out), { thickness: 0.006 }, leg.inside);
@@ -137,11 +144,12 @@ function trousers() {
 // ---------------- boots ----------------
 function boots() {
   const cx = 0.106;
-  const shaft = roundCone([cx, 0.05, -0.045], [cx, 0.165, -0.03], 0.054, 0.05);
+  // (lace-up hiking boots, the shaft above the ankle)
+  const shaft = roundCone([cx, 0.05, -0.045], [cx, 0.2, -0.028], 0.054, 0.05);
   const heel = ellipsoid([cx, 0.07, -0.05], [0.05, 0.05, 0.055]);
   const vamp = roundCone([cx, 0.075, -0.01], [cx + 0.004, 0.06, 0.13], 0.048, 0.042);
   const toe = ellipsoid([cx + 0.005, 0.058, 0.155], [0.049, 0.036, 0.06]);
-  const tongue = roundCone([cx, 0.1, 0.035], [cx, 0.165, -0.005], 0.03, 0.028);
+  const tongue = roundCone([cx, 0.1, 0.035], [cx, 0.205, 0.0], 0.03, 0.026);
   const upperRaw = union(0.028, shaft, heel, vamp, toe, tongue);
   const SOLE_TOP = 0.036;
   const footprint = roundCone([cx, 0.018, -0.06], [cx + 0.006, 0.018, 0.165], 0.052, 0.058);
@@ -152,28 +160,31 @@ function boots() {
   };
   const upper = (p) => smax(upperRaw(p), -(p[1] - SOLE_TOP + 0.004), 0.004);
   const lacePts = [];
-  for (let i = 0; i < 5; i++) {
-    const y = 0.105 + i * 0.013, z = 0.06 - i * 0.014;
+  for (let i = 0; i < 7; i++) {
+    const y = 0.105 + i * 0.014, z = 0.06 - Math.min(i, 4) * 0.014 + Math.max(0, i - 4) * 0.002;
     lacePts.push(roundCone([cx - 0.022, y, z - 0.004], [cx + 0.022, y + 0.01, z - 0.012], 0.0028, 0.0028));
     lacePts.push(roundCone([cx + 0.022, y, z - 0.004], [cx - 0.022, y + 0.01, z - 0.012], 0.0028, 0.0028));
   }
-  const wrap = (p) => Math.hypot(Math.hypot(p[0] - cx, (p[2] + 0.028) * 1.04) - 0.053, p[1] - 0.158) - 0.0038;
+  const wrap = (p) => Math.hypot(Math.hypot(p[0] - cx, (p[2] + 0.026) * 1.04) - 0.053, p[1] - 0.196) - 0.0038;
   const laces = union(0.0, ...lacePts, wrap);
   const f = (p) => Math.min(smin(upper(p), soleSlab(p), 0.004), laces(p));
-  const raw = sdfMesh(f, [cx - 0.075, -0.005, -0.13], [cx + 0.08, 0.2, 0.24], 0.0045, { targetTris: 3500, maxError: 0.003 });
+  const raw = sdfMesh(f, [cx - 0.075, -0.005, -0.13], [cx + 0.08, 0.24, 0.24], 0.0045, { targetTris: 4000, maxError: 0.003 });
   const colorFn = (p) => {
     if (laces(p) < 0.0015) return C.lace;
     if (p[1] < SOLE_TOP - 0.002) return mix(C.sole, srgb('#3A2E24'), smoothstep(0.03, 0.036, p[1]) * 0.6);
     let c = mix(C.boot, srgb('#2A1E17'), smoothstep(0, 0.5, fbm(p[0] * 60, p[1] * 60, p[2] * 60, 3)) * 0.6);
+    // creased leather over the ankle, dust on the toe cap and welt
+    c = mix(c, srgb('#1E1510'), smoothstep(0.4, 0.95, Math.sin(p[1] * 520 + 2 * Math.sin(p[0] * 90))) * smoothstep(0.09, 0.11, p[1]) * smoothstep(0.17, 0.14, p[1]) * 0.5);
+    c = mix(c, srgb('#6E6050'), smoothstep(0.02, 0.06, p[2] - 0.08) * smoothstep(0.09, 0.04, p[1]) * 0.35);
     const sc = smoothstep(0.12, 0.2, p[2]) * smoothstep(0.03, 0.08, p[1]) + smoothstep(-0.06, -0.1, p[2]) * 0.6; // scuffed toes/heels
     return mix(c, C.scuff, clamp(sc * (0.5 + 0.5 * noise3(p[0] * 150, p[1] * 150, p[2] * 150)), 0, 0.85));
   };
   const weights = (p) => {
     if (p[2] > 0.05 && p[1] < 0.09) { const t = smoothstep(0.05, 0.11, p[2]); return [['LeftToeBase', t], ['LeftFoot', 1 - t]]; }
-    const t = smoothstep(0.13, 0.18, p[1]) * 0.5;
+    const t = smoothstep(0.13, 0.2, p[1]) * 0.6;
     return [['LeftFoot', 1 - t], ['LeftLeg', t]];
   };
-  return [{ name: 'boot', raw, mat: 'Leather', colorFn, weights, mirror: true, opts: { sdf: f, facet: 0.35, jitter: 0.1, uvScale: 6 } }];
+  return [{ name: 'boot', raw, mat: 'Leather', colorFn, weights, mirror: true, opts: { sdf: f, facet: 0.35, jitter: 0.12, uvScale: 6, crumple: [0.0018, 80, [1, 0.4, 1]] } }];
 }
 
 // ---------------- shirt & knit layer ----------------
@@ -189,7 +200,17 @@ function shirtAndKnit() {
     const w = 0.005 * Math.sin(th * 7 + y * 20) * smoothstep(1.0, 0.86, y);
     return [x * (1 + w * 4), y, z + 0.004 + w];
   }, { closedU: true }, axisInside);
-  parts.push({ name: 'shirt', raw: shirt, mat: 'Shirt', color: [0.95, 0.95, 0.95], weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.06, uvScale: 5 } });
+  parts.push({ name: 'shirt', raw: shirt, mat: 'Shirt', color: [0.8, 0.78, 0.74], weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.08, uvScale: 5 } });
+  // a longer, worn linen undershirt below it: its hem ragged and uneven, in layers over the trousers' waist
+  const under = ogrid(44, 6, (u, v) => {
+    const th = u * Math.PI * 2;
+    let y = lerp(0.835, 0.93, v);
+    if (v === 0) y += 0.022 * Math.abs(Math.sin(th * 2.5 + 0.7)) + 0.012 * fbm(th * 3, 1.3, 0.2, 2) + 0.01 * (Math.sin(th * 11) > 0.6 ? 1 : 0) + 0.012 * smoothstep(0.5, 1, Math.cos(th));
+    const r = lerpRing(shirtRings, Math.max(0.86, y));
+    const [x, z] = se(r.a * 1.035, r.b * 1.04, th, 2.2);
+    return [x, y, z + 0.004];
+  }, { closedU: true, thickness: 0.003 }, axisInside);
+  parts.push({ name: 'undershirt', raw: under, mat: 'Trousers', colorFn: (p, n) => mix(srgb('#544A40'), srgb('#776A5A'), clamp(n[1], 0, 1) * 0.5 + 0.25 * smoothstep(0.88, 0.84, p[1])), weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.12, uvScale: 5 } });
   const collar = ogrid(28, 3, (u, v) => {
     const th = (u * 2 - 1) * Math.PI * 0.92 + Math.PI; // open at the front
     const r = 0.068 + v * 0.008;
@@ -200,7 +221,8 @@ function shirtAndKnit() {
   const knitRings = [{ y: 0.95, a: 0.18, b: 0.132 }, { y: 1.1, a: 0.166, b: 0.124 }, { y: 1.3, a: 0.175, b: 0.128 }, { y: 1.42, a: 0.165, b: 0.112 }, { y: 1.47, a: 0.1, b: 0.085 }, { y: 1.5, a: 0.075, b: 0.07 }];
   const knit = ogrid(48, 26, (u, v) => {
     const th = u * Math.PI * 2;
-    const y = lerp(0.95, 1.5, v) + (v === 0 ? 0.012 * Math.sin(th * 3) : 0);
+    // (a hand-knit waistcoat: its hem lumpy and uneven, sagging at the front)
+    const y = lerp(0.95, 1.5, v) + (v === 0 ? 0.012 * Math.sin(th * 3) + 0.01 * fbm(th * 4, 0.7, 2.1, 2) - 0.015 * smoothstep(0.3, 1, Math.cos(th)) : 0);
     const r = lerpRing(knitRings, y);
     const [x, z] = se(r.a, r.b, th, 2.3);
     const l = 0.006 * fbm(th * 3, y * 18, 2.0, 2) + 0.002 * Math.sin(th * 46); // lumpy, hand-made
@@ -456,30 +478,37 @@ function gear() {
   const parts = [];
   const bagW = () => [['Hips', 0.75], ['RightUpLeg', 0.25]];
   // satchel on his right hip (-X), facing out-forward
-  const yaw = -1.38, bc = [-0.268, 0.83, 0.012];
+  // a big worn leather bag hanging at his right side on the long strap, against the coat, a little behind his hip
+  const yaw = -1.5, bc = [-0.322, 0.8, -0.055];
   const R = [[Math.cos(yaw), 0, -Math.sin(yaw)], [Math.sin(yaw), 0, Math.cos(yaw)]];
   const toL = (p) => { const q = [p[0] - bc[0], p[1] - bc[1], p[2] - bc[2]]; return [R[0][0] * q[0] + R[0][2] * q[2], q[1], R[1][0] * q[0] + R[1][2] * q[2]]; };
-  const bagBody = roundBox([0, 0, 0], [0.125, 0.095, 0.035], 0.02);
-  const flap = (q) => smax(roundBox([0, 0.025, 0.036], [0.13, 0.075, 0.006], 0.006)(q), -(q[1] + 0.06 - 0.02 * Math.cos(q[0] * 12)), 0.005);
-  const tab = roundBox([0, -0.02, 0.043], [0.009, 0.04, 0.003], 0.002);
-  const bagF = (p) => { const q = toL(p); return Math.min(bagBody(q) - 0.003 * fbm(q[0] * 40, q[1] * 40, q[2] * 40, 2), flap(q), tab(q)); };
+  // (soft and slouched: fuller at the bottom, the body sagging, the flap hanging over it, two strap tabs)
+  const slouch = (q) => [q[0] * (1 + 0.12 * smoothstep(0.1, -0.12, q[1])), q[1] + 0.012 * (q[0] / 0.15) ** 2, q[2] * (1 - 0.25 * smoothstep(-0.05, 0.12, q[1]))];
+  const bagBody = (q) => roundBox([0, 0, 0], [0.145, 0.11, 0.045], 0.032)(slouch(q));
+  const flap = (q) => smax(roundBox([0, 0.035, 0.047 - 0.012 * smoothstep(0.12, -0.05, q[1])], [0.15, 0.085, 0.006], 0.007)(q), -(q[1] + 0.05 - 0.018 * Math.cos(q[0] * 10)), 0.006);
+  const tabs = (q) => Math.min(roundBox([0.07, -0.025, 0.055], [0.011, 0.045, 0.003], 0.002)(q), roundBox([-0.07, -0.025, 0.055], [0.011, 0.045, 0.003], 0.002)(q));
+  const bagF = (p) => { const q = toL(p); return Math.min(bagBody(q) - 0.004 * fbm(q[0] * 30, q[1] * 30, q[2] * 30, 2), flap(q) - 0.002 * fbm(q[0] * 40, q[1] * 40, 3, 2), tabs(q)); };
   const buckleF = (p) => {
     const q = toL(p);
-    return smax(roundBox([0, -0.035, 0.045], [0.017, 0.013, 0.003], 0.002)(q), -roundBox([0, -0.035, 0.045], [0.011, 0.007, 0.01], 0.001)(q), 0);
+    let d = Infinity;
+    for (const x of [0.07, -0.07]) d = Math.min(d, smax(roundBox([x, -0.05, 0.058], [0.016, 0.012, 0.003], 0.002)(q), -roundBox([x, -0.05, 0.058], [0.01, 0.006, 0.01], 0.001)(q), 0));
+    return d;
   };
-  const bagRaw = sdfMesh(bagF, [bc[0] - 0.17, bc[1] - 0.13, bc[2] - 0.17], [bc[0] + 0.17, bc[1] + 0.13, bc[2] + 0.17], 0.004, { targetTris: 3500, maxError: 0.002 });
+  const bagRaw = sdfMesh(bagF, [bc[0] - 0.2, bc[1] - 0.16, bc[2] - 0.2], [bc[0] + 0.2, bc[1] + 0.16, bc[2] + 0.2], 0.0045, { targetTris: 4500, maxError: 0.002 });
   parts.push({ name: 'satchel', raw: bagRaw, mat: 'Leather', colorFn: (p, n) => {
     const q = toL(p);
-    let c = mix(C.satchel, srgb('#5E4028'), smoothstep(0.0, 0.6, fbm(q[0] * 30, q[1] * 30, q[2] * 30, 3)) * 0.6);
-    if (flap(q) < 0.002) c = mix(c, srgb('#8A6844'), 0.25);
-    return mix(c, srgb('#9A7A52'), clamp(n[1], 0, 1) * 0.25);
+    // worn: dark, oiled leather, rubbed lighter at the edges and corners, scuffed
+    let c = mix(C.satchel, srgb('#33261C'), smoothstep(-0.1, 0.6, fbm(q[0] * 25, q[1] * 25, q[2] * 25, 3)) * 0.7);
+    if (flap(q) < 0.002) c = mix(c, srgb('#664A32'), 0.2 + 0.3 * smoothstep(0.1, 0.15, Math.abs(q[0])));
+    c = mix(c, srgb('#6E5238'), smoothstep(0.12, 0.15, Math.abs(q[0])) * 0.4 + smoothstep(-0.09, -0.12, q[1]) * 0.3);
+    return mix(c, srgb('#6E5238'), clamp(n[1], 0, 1) * 0.2);
   }, weights: bagW, opts: { sdf: bagF, facet: 0.4, jitter: 0.1, uvScale: 5 } });
   const bkRaw = sdfMesh(buckleF, [bc[0] - 0.08, bc[1] - 0.08, bc[2] - 0.08], [bc[0] + 0.08, bc[1] + 0.04, bc[2] + 0.08], 0.0016, { targetTris: 400, maxError: 0.01 });
   parts.push({ name: 'satchelBuckle', raw: bkRaw, mat: 'Brass', color: C.brass, weights: bagW, opts: { sdf: buckleF, facet: 0.3, jitter: 0.05, uvScale: 10 } });
 
   // strap: from his left shoulder diagonally across the chest to the bag, and around the back
-  const front = [[0.13, 1.5, -0.005], [0.115, 1.45, 0.1], [0.07, 1.36, 0.17], [-0.01, 1.22, 0.182], [-0.1, 1.08, 0.17], [-0.19, 0.98, 0.12], [-0.25, 0.915, 0.055]];
-  const back = [[0.13, 1.5, -0.005], [0.12, 1.43, -0.13], [0.04, 1.28, -0.172], [-0.08, 1.12, -0.17], [-0.2, 0.99, -0.1], [-0.265, 0.915, -0.03]];
+  const front = [[0.13, 1.5, -0.005], [0.115, 1.45, 0.1], [0.07, 1.36, 0.17], [-0.01, 1.22, 0.182], [-0.1, 1.08, 0.172], [-0.2, 0.99, 0.14], [-0.29, 0.93, 0.07], [-0.33, 0.9, 0.06]];
+  const back = [[0.13, 1.5, -0.005], [0.12, 1.43, -0.13], [0.04, 1.28, -0.172], [-0.08, 1.12, -0.17], [-0.21, 1.0, -0.15], [-0.3, 0.93, -0.15], [-0.33, 0.9, -0.15]];
   const strapW = (p) => (p[1] < 1.0 ? [['Hips', 0.8], ['Spine', 0.2]] : torsoW(p));
   for (const path of [front, back]) parts.push({ name: 'strap', raw: sweepBand(path, 0.036, 0.0065), mat: 'Leather', colorFn: (p, n) => mix(C.strap, srgb('#7A5A3A'), clamp(n[1], 0, 1) * 0.3), weights: strapW, opts: { jitter: 0.1, uvScale: 6 } });
   {
