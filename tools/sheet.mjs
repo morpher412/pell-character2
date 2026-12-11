@@ -1,8 +1,9 @@
 // Combine several PNGs into one side-by-side contact sheet (uses headless Chromium canvas).
 import { chromium } from 'playwright-core';
+import { chromePath } from './chrome.mjs';
 import fs from 'fs';
 const [out, ...files] = process.argv.slice(2);
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1252/chrome-linux-arm64/chrome' });
+const b = await chromium.launch({ executablePath: chromePath() });
 const p = await b.newPage();
 const data = files.map((f) => fs.readFileSync(f).toString('base64'));
 const png = await p.evaluate(async (d) => {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finalize, mirrorMesh } from './geo.js';
 import { buildSkeleton, applyWeights, chainWeights, single } from './rig.js';
-import { buildHead, buildHair, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture } from './head.js';
+import { buildHead, buildHair, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, } from './head.js';
 import { buildHand } from './hands.js';
 import { buildClothes } from './clothes.js';
 import { makeTextures, makeMaterials } from './textures.js';
@@ -16,6 +16,7 @@ export function buildPell({ withClothes = true } = {}) {
   const M = makeMaterials(T);
   M.Face = M.Skin.clone();
   M.Face.name = 'Face';
+  M.Face.roughness = 0.55;
   M.Face.map = paintFaceTexture(THREE);
   const rig = buildSkeleton();
   const buckets = {};
@@ -42,14 +43,14 @@ export function buildPell({ withClothes = true } = {}) {
   const head = buildHead();
   addPart({ name: 'head', raw: head.raw, mat: 'Face', colorFn: head.color, weights: chainWeights(['Neck', 'Head'], { blend: 0.03 }), opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
   const hair = buildHair();
-  addPart({ name: 'hair', raw: hair.raw, mat: 'Hair', colorFn: hair.color, weights: single('Head'), opts: { jitter: 0.12, facetSize: 0.015, uvScale: 5, sdf: hair.sdf, indexed: true } });
+  addPart({ name: 'hair', raw: hair.raw, mat: 'Hair', colorFn: hair.color, weights: single('Head'), opts: { jitter: 0.1, facetSize: 0.015, sdf: hair.sdf, uvFn: hair.uvFn, indexed: true } });
   for (const s of [1, -1]) {
     const eye = buildEye(s);
     addPart({ name: 'eye' + s, raw: eye.raw, mat: 'Eye', colorFn: eye.color, weights: single(s > 0 ? 'LeftEye' : 'RightEye'), opts: { jitter: 0.0, indexed: true } });
   }
   // ---- hands ----
   const hand = buildHand();
-  addPart({ name: 'hands', raw: hand.raw, mat: 'Skin', color: HEAD_COLORS.skin, weights: hand.weights, mirror: true, opts: { jitter: 0.06, facetSize: 0.015, uvScale: 6, sdf: hand.sdf, indexed: true } });
+  addPart({ name: 'hands', raw: hand.raw, mat: 'Skin', colorFn: hand.color, weights: hand.weights, mirror: true, opts: { jitter: 0.1, facetSize: 0.012, uvScale: 6, sdf: hand.sdf, indexed: true } });
 
   // ---- clothes & gear ----
   if (withClothes) for (const p of buildClothes()) addPart(p);
@@ -73,10 +74,9 @@ export function buildPell({ withClothes = true } = {}) {
   // ---- eyelids with a blink/half-close morph ----
   const lidOpen = [], lidClosed = [];
   for (const s of [1, -1]) {
-    const UP = 0.08, LO = -0.2;
-    const o = buildLids(s, UP, LO); // narrowed, amused
-    const c = buildLids(s, -0.12, -0.2); // closed
-    const col = lidColor(o.center, o.r, UP, LO);
+    const o = buildLids(s, false); // open (tucked under the skin)
+    const c = buildLids(s, true); // closed
+    const col = lidColor(o.center, o.r);
     for (const [k, src] of [['up', o], ['lo', o]]) {
       const g = finalize(src[k], { colorFn: col, jitter: 0.0, indexed: true });
       const g2 = finalize(c[k], { colorFn: col, jitter: 0.0, indexed: true });

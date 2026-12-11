@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildPell } from './pell.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { POSES, applyPose, poseClips } from './poses.js';
+import { J } from './rig.js';
 
 const W = 900, H = 1200;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -20,25 +21,28 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#10262a');
 // game look: warm amber key from above-left, cool teal rim from behind
-const key = new THREE.DirectionalLight('#ffc98f', 3.0);
-key.position.set(-2.2, 3.6, 2.4);
+const key = new THREE.DirectionalLight('#ffc894', 5.0);
+key.position.set(-1.8, 3.4, 2.6);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 2.2, bottom: -0.2, near: 0.5, far: 10 });
 key.shadow.bias = -0.0004;
 key.shadow.normalBias = 0.01;
 scene.add(key);
-const rim = new THREE.DirectionalLight('#4fd1c5', 2.6);
-rim.position.set(1.8, 2.2, -2.8);
+const rim = new THREE.DirectionalLight('#4fd1c5', 0.3);
+rim.position.set(1.6, 1.6, -3.4);
 scene.add(rim);
-const rim2 = new THREE.DirectionalLight('#3aa6a0', 1.2);
+const rim2 = new THREE.DirectionalLight('#3aa6a0', 0.0);
 rim2.position.set(-2.0, 1.5, -2.5);
 scene.add(rim2);
-scene.add(new THREE.HemisphereLight('#8a9ca0', '#3a2a1e', 1.1));
-const fill = new THREE.DirectionalLight('#c9a98a', 0.5);
+scene.add(new THREE.HemisphereLight('#7a6250', '#2a1e16', 1.1));
+const fill = new THREE.DirectionalLight('#b08a6a', 0.45);
 fill.position.set(2, 1.2, 3);
 scene.add(fill);
-const ground = new THREE.Mesh(new THREE.CircleGeometry(2, 48), new THREE.MeshStandardMaterial({ color: '#1d2a2a', roughness: 1 }));
+const backFill = new THREE.DirectionalLight('#9a7a5e', 2.0); // warm bounce so the back still reads (no teal flood)
+backFill.position.set(-0.5, 3, -3);
+scene.add(backFill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(2, 48), new THREE.MeshStandardMaterial({ color: '#141210', roughness: 1 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
@@ -50,6 +54,24 @@ crate.castShadow = crate.receiveShadow = true;
 crate.visible = false;
 scene.add(crate);
 let pell = null;
+// thin teal rim (render look): a fresnel edge on the side facing the rim light, instead of a back light
+// that would flood every back-facing surface teal
+const rimUniforms = { rimDir: { value: new THREE.Vector3() }, rimColor: { value: new THREE.Color('#4fd1c5').multiplyScalar(1.1) } };
+function addRim(mat) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, rimUniforms);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'uniform vec3 rimDir; uniform vec3 rimColor;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `{
+        vec3 V = normalize(vViewPosition);
+        float edge = 1.0 - clamp(dot(normal, V), 0.0, 1.0);
+        float side = clamp(dot(normal, rimDir) * 1.2 + 0.1, 0.0, 1.0);
+        if (gl_FrontFacing) outgoingLight += rimColor * smoothstep(0.72, 0.97, edge) * side * (0.3 + 0.7 * diffuseColor.rgb);
+      }
+      #include <opaque_fragment>`);
+  };
+  mat.needsUpdate = true;
+}
 const camera = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
 
 const VIEWS = {
@@ -59,14 +81,27 @@ const VIEWS = {
   side: { az: 90, el: 0.05, dist: 4.6, target: [0, 0.92, 0], fov: 30 },
   back: { az: 180, el: 0.08, dist: 4.6, target: [0, 0.92, 0], fov: 30 },
   bust: { az: 22, el: 0.04, dist: 2.0, target: [0, 1.4, 0], fov: 30 },
-  face: { az: 0, el: 0.0, dist: 0.9, target: [0, 1.66, 0], fov: 30 },
-  face34: { az: 30, el: 0.02, dist: 0.9, target: [0, 1.66, 0], fov: 30 },
+  face: { az: 0, el: 0.0, dist: 0.9, target: [0, 1.66, 0], fov: 30, follow: true },
+  face34: { az: 30, el: 0.02, dist: 0.9, target: [0, 1.66, 0], fov: 30, follow: true },
   faceSide: { az: 90, el: 0.0, dist: 0.9, target: [0, 1.66, 0], fov: 30 },
   eyes: { az: 12, el: 0.0, dist: 0.42, target: [0, 1.655, 0.05], fov: 30 },
   eyeZoom: { az: 0, el: 0.0, dist: 0.22, target: [-0.03, 1.678, 0.06], fov: 30 },
   faceBack: { az: 160, el: 0.15, dist: 0.9, target: [0, 1.66, 0], fov: 30 },
   faceSideR: { az: -90, el: 0.0, dist: 0.9, target: [0, 1.66, 0], fov: 30 },
-  bustL: { az: -28, el: 0.04, dist: 2.0, target: [0.08, 1.4, 0], fov: 30 },
+  faceC: { az: 0, el: 0.02, dist: 0.5, target: [0, 1.64, 0], fov: 30 },
+  faceC34: { az: -28, el: 0.02, dist: 0.5, target: [0, 1.64, 0], fov: 30 },
+  faceCSide: { az: -90, el: 0.0, dist: 0.55, target: [0, 1.64, 0], fov: 30 },
+  eyesC: { az: -15, el: 0.02, dist: 0.26, target: [0, 1.672, 0.06], fov: 30 },
+  mouthC: { az: -15, el: 0.0, dist: 0.26, target: [0, 1.62, 0.06], fov: 30 },
+  headC: { az: 0, el: 0.05, dist: 0.7, target: [0, 1.66, 0], fov: 30 },
+  headC34: { az: -30, el: 0.05, dist: 0.7, target: [0, 1.66, 0], fov: 30 },
+  headCSide: { az: -90, el: 0.05, dist: 0.7, target: [0, 1.66, 0], fov: 30 },
+  headCBack: { az: 150, el: 0.15, dist: 0.7, target: [0, 1.66, 0], fov: 30 },
+  hairTop: { az: -20, el: 0.35, dist: 0.45, target: [0, 1.74, 0.02], fov: 30 },
+  faceN: { az: -8, el: 0.02, dist: 0.74, target: [0, 1.65, 0.02], fov: 30, follow: true },
+  faceN34: { az: -32, el: 0.02, dist: 0.74, target: [0, 1.65, 0.02], fov: 30, follow: true },
+  lapC: { az: -20, el: 0.35, dist: 1.1, target: [0, 0.75, 0.25], fov: 30 },
+  bustL: { az: -28, el: 0.04, dist: 1.9, target: [0.06, 1.44, 0], fov: 30 },
   chest: { az: 0, el: 0.05, dist: 1.2, target: [0, 1.3, 0], fov: 30 },
   brooch: { az: -10, el: 0.05, dist: 0.45, target: [-0.1, 1.37, 0.12], fov: 30 },
   hip: { az: 60, el: 0.05, dist: 1.3, target: [0.12, 0.88, 0], fov: 30 },
@@ -116,12 +151,15 @@ window.api = {
     const t0 = performance.now();
     pell = buildPell(opts);
     scene.add(pell.group);
+    for (const m of Object.values(pell.meshes)) addRim(m.material);
     return { ms: Math.round(performance.now() - t0), tris: pell.tris, stats: pell.stats };
   },
   lights(mode) {
     const neutral = mode === 'neutral';
     key.color.set(neutral ? '#ffffff' : '#ffc98f');
     rim.visible = rim2.visible = !neutral;
+    if (mode === 'noshadow') key.castShadow = false;
+    if (mode === 'flat') for (const m of Object.values(pell.meshes)) m.material = new THREE.MeshBasicMaterial({ vertexColors: true, map: m.material.map });
     return true;
   },
   inspect(mat) {
@@ -136,6 +174,7 @@ window.api = {
     for (const n of ['LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle4', 'RightHand', 'Hips']) out[n] = pell.rig.bones[n].getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
     return out;
   },
+  faceTex() { return pell.materials.Face.map.image.toDataURL('image/png'); },
   only(mats) {
     for (const [k, m] of Object.entries(pell.meshes)) m.visible = !mats || mats.includes(k);
     return true;
@@ -146,7 +185,18 @@ window.api = {
     return true;
   },
   render(view, override = {}) {
-    setView({ ...VIEWS[view], ...override });
+    const v = { ...VIEWS[view], ...override };
+    if (v.follow && pell) {
+      // frame the head where the pose puts it: offset from the rest-pose head centre, carried by the Head bone
+      const hb = pell.rig.bones.Head;
+      hb.updateWorldMatrix(true, false);
+      const rest = new THREE.Vector3(...J.Head);
+      const t = new THREE.Vector3(...v.target).sub(rest).applyMatrix4(hb.matrixWorld);
+      v.target = t.toArray();
+    }
+    setView(v);
+    camera.updateMatrixWorld();
+    rimUniforms.rimDir.value.copy(rim.position).normalize().transformDirection(camera.matrixWorldInverse);
     renderer.render(scene, camera);
     return renderer.domElement.toDataURL('image/png');
   },

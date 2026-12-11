@@ -99,7 +99,9 @@ export const POSES = {
     rot(B.Spine1, 0.05, -0.02, 0.02);
     rot(B.Spine2, 0.04, -0.03, 0.01);
     rot(B.Neck, 0.04, 0.0, 0.0);
-    rot(B.Head, -0.04, -0.12, 0.08);
+    rot(B.Head, -0.15, 0.04, 0.07);
+    rot(B.LeftEye, 0, -0.22, 0);
+    rot(B.RightEye, 0, -0.22, 0);
     rot(B.LeftShoulder, 0, 0, -0.06);
     rot(B.RightShoulder, 0, 0, 0.08);
     B.Hips.updateMatrixWorld(true);
@@ -137,8 +139,8 @@ export const POSES = {
     rot(B.Spine, 0.1, 0, 0);
     rot(B.Spine1, 0.12, 0, 0);
     rot(B.Spine2, 0.08, 0, 0);
-    rot(B.Neck, 0.08, 0, 0);
-    rot(B.Head, 0.2, 0.05, 0.08);
+    rot(B.Neck, 0.02, 0, 0);
+    rot(B.Head, -0.06, 0.06, 0.09);
     rot(B.LeftShoulder, 0, 0, -0.1);
     rot(B.RightShoulder, 0, 0, 0.1);
     B.Hips.updateMatrixWorld(true);
@@ -146,8 +148,8 @@ export const POSES = {
     legIK(B, -1, V([-0.15, 0.09, 0.38]), V([-0.2, 0.6, 2.0]));
     armIK(B, 1, V([0.13, 0.64, 0.3]), V([0.5, 0.8, -0.2]), V([-0.08, -0.35, 1]), V([0, -1, 0.1]));
     armIK(B, -1, V([-0.13, 0.64, 0.3]), V([-0.5, 0.8, -0.2]), V([0.08, -0.35, 1]), V([0, -1, 0.1]));
-    fingers(B, 1, relaxed(0.8));
-    fingers(B, -1, relaxed(0.8));
+    fingers(B, 1, relaxed(2.1));
+    fingers(B, -1, relaxed(2.1));
     pell.meshes.Eyelids.morphTargetInfluences[0] = 0.55;
   },
 };

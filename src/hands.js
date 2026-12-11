@@ -1,5 +1,6 @@
 // Hands: built in the canonical hand frame (+X fingers, -Y palm, +Z thumb), A-posed into world.
-import { roundCone, roundBox, ellipsoid, union, smin } from './sdf.js';
+import { roundCone, roundBox, ellipsoid, union, smin, smoothstep, fbm } from './sdf.js';
+import { HEAD_COLORS } from './head.js';
 import { sdfMesh, mapPoints, mirrorMesh, srgb, mix } from './geo.js';
 import { FINGERS, handLocalToWorld, handWorldToLocal, primWeights } from './rig.js';
 
@@ -43,5 +44,25 @@ export function buildHand() {
   const world = mapPoints(raw, (q) => handLocalToWorld(q, 1));
   // weights computed in local frame
   const pw = primWeights(prims, 0.003);
-  return { raw: world, weights: (p) => pw(handWorldToLocal(p)), sdf: (p) => f(handWorldToLocal(p)) };
+  // sun-weathered working hands: a shade darker than the face, ruddy knuckles, darker creases between the fingers
+  const C = HEAD_COLORS;
+  const color = (p) => {
+    const q = handWorldToLocal([Math.abs(p[0]), p[1], p[2]]);
+    let c = mix(mix(C.skin, C.skinDark, 0.62), C.skinRed, 0.15);
+    const n = fbm(q[0] * 120, q[1] * 120, q[2] * 120, 2);
+    c = mix(c, n > 0 ? C.skinRed : C.skinDark, Math.abs(n) * 0.5);
+    const knuckle = Math.max(smoothstep(0.012, 0.0, Math.hypot(q[0] - 0.095, q[1] - 0.01)), smoothstep(0.009, 0.0, Math.abs(q[0] - 0.142)) * smoothstep(0.0, 0.01, q[1]));
+    c = mix(c, C.skinRed, knuckle * 0.5);
+    // palm side slightly lighter, back of the hand darker (tan)
+    c = mix(c, C.skinLight, smoothstep(0.0, -0.012, q[1]) * 0.15);
+    c = mix(c, C.skinDark, smoothstep(0.004, 0.0, Math.abs(fingerGap(q))) * 0.4);
+    const lum = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15;
+    return mix(c, [lum, lum, lum], 0.2);
+  };
+  function fingerGap(q) {
+    // distance-ish to the nearest gap between finger bases (z between the fingers)
+    if (q[0] < 0.09) return 1;
+    return Math.min(Math.abs(q[2] - 0.017), Math.abs(q[2] + 0.002), Math.abs(q[2] + 0.02));
+  }
+  return { raw: world, color, weights: (p) => pw(handWorldToLocal(p)), sdf: (p) => f(handWorldToLocal(p)) };
 }

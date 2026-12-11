@@ -1,5 +1,6 @@
 // Usage: node tools/render.mjs [--pose name] [--views a,b,c] [--out dir] [--export file.glb] [--noclothes]
 import { chromium } from 'playwright-core';
+import { chromePath } from './chrome.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -8,7 +9,7 @@ const poses = arg('pose', 'rest').split(',');
 const out = path.resolve(arg('out', path.join(root, 'renders')));
 fs.mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript' };
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1252/chrome-linux-arm64/chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ executablePath: chromePath(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await b.newPage({ viewport: { width: 900, height: 1200 } });
 page.on('console', (m) => console.log('[page]', m.text()));
 page.on('pageerror', (e) => { console.error('[pageerror]', e.message); });
@@ -24,6 +25,7 @@ const info = await page.evaluate((o) => window.api.build(o), { withClothes: !pro
 console.log('build', info.ms + 'ms', 'tris', info.tris, JSON.stringify(info.stats));
 if (arg('lights')) await page.evaluate((m) => window.api.lights(m), arg('lights'));
 if (arg('inspect')) console.log('inspect', JSON.stringify(await page.evaluate((m) => window.api.inspect(m), arg('inspect'))));
+if (process.argv.includes('--facetex')) fs.writeFileSync(path.join(out, 'facetex.png'), Buffer.from((await page.evaluate(() => window.api.faceTex())).split(',')[1], 'base64'));
 const only = arg('only');
 if (only) await page.evaluate((o) => window.api.only(o.split(',')), only);
 for (const pose of poses) {

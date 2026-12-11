@@ -1,9 +1,10 @@
 // Headless test of runtime/PellCharacter.js + runtime/example.html against each exported GLB.
 import { chromium } from 'playwright-core';
+import { chromePath } from './chrome.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1252/chrome-linux-arm64/chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = await chromium.launch({ executablePath: chromePath(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = false;
 for (const model of ['pell_meshopt.glb', 'pell.glb', 'pell_raw.glb']) {
   const page = await b.newPage({ viewport: { width: 900, height: 1100 } });

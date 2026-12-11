@@ -1,6 +1,7 @@
 // Skeleton (Mixamo-style names, identity rest rotations), skin weighting and pose helpers.
 import * as THREE from 'three';
 import { smoothstep, clamp } from './sdf.js';
+import { HC, HS, EYE } from './head.js';
 
 // ---- proportions (metres, facing +Z, Pell's left = +X) ----
 export const ARM_DOWN = THREE.MathUtils.degToRad(45); // A-pose arm angle below horizontal
@@ -42,7 +43,7 @@ J.Spine2 = [0, 1.31, 0];
 J.Neck = [0, 1.485, -0.02];
 J.Head = [0, 1.565, -0.005];
 J.HeadTop_End = [0, 1.80, -0.005];
-J.LeftEye = [0.032, 1.677, 0.078];
+J.LeftEye = [HC[0] + EYE.x * HS, HC[1] + EYE.y * HS, HC[2] + EYE.z * HS]; // eye centre, so the eyes turn in place
 J.LeftShoulder = [0.035, 1.435, -0.005];
 J.LeftArm = [0.175, 1.44, -0.015];
 J.LeftForeArm = add(J.LeftArm, ARM_DIR, UPPER);

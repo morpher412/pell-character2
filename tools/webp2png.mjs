@@ -1,7 +1,8 @@
 import { chromium } from 'playwright-core';
+import { chromePath } from './chrome.mjs';
 import fs from 'fs'; import path from 'path';
 const [inDir, outDir] = process.argv.slice(2);
-const b = await chromium.launch({ executablePath: process.env.HOME+'/.cache/ms-playwright/chromium-1252/chrome-linux-arm64/chrome' });
+const b = await chromium.launch({ executablePath: chromePath() });
 const p = await b.newPage();
 for (const f of fs.readdirSync(inDir).filter(f=>f.endsWith('.webp'))) {
   const data = fs.readFileSync(path.join(inDir,f)).toString('base64');

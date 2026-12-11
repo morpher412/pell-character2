@@ -44,8 +44,9 @@ pell.blinking = false; pell.eyesClosed = 1;   // manual eyelid control when no c
 folder (for example `npx vite` or `python3 -m http.server`) and open `/runtime/example.html`.
 `npm test` runs it headlessly against all three GLBs and checks clips, eyelids, blinking and the grip sockets.
 
-Light him like the renders: a warm key (`#ffc98f`) from above-left, a teal rim (`#4fd1c5`) from behind,
-ACES tone mapping. The materials rely on vertex colours, which GLTFLoader turns on automatically.
+Light him like the renders: a strong warm key (`#ffc894`) from above-left, a warm bounce from above-behind and only a faint
+teal (`#4fd1c5`) from behind, ACES tone mapping (see `runtime/example.html`). A strong teal back light floods his back and sides;
+the renders draw the thin teal edge as a fresnel rim in `src/main.js` instead. The materials rely on vertex colours, which GLTFLoader turns on automatically.
 
 ## Using Pell in Blender
 
@@ -59,11 +60,12 @@ Blender may not import `pell_meshopt.glb`, so use the raw or quantized file. The
 ## Model
 
 - 1.80 m tall, metres, Y-up, facing +Z. Feet at the origin. About 101k triangles, 11 meshes, one per material.
-- Materials: Face (hand-painted face texture: scar, laugh lines, crow's feet, brows, stubble), Skin, Hair,
+- Materials: Face (hand-painted face texture: scar, crow's feet, lash lines, brows, beard strands), Skin, Hair (strand texture),
   Eye, Eyelids, Coat, Knit (scarf and knit layer), Shirt (plaid), Trousers, Leather (boots, satchel, strap, buttons),
   Brass (sun brooch, buckles). Base colours are in vertex colours (`COLOR_0`), multiplied by tileable
   brush-stroke textures. Keep vertex colours enabled in your shader.
-- The style is faceted, painterly forms. Cloth uses flat per-facet normals and colour jitter, like palette-knife strokes. Skin and hair are smooth.
+- The style is painterly. Cloth is smooth-shaded with only a hint of the facet normal (no hard bands), with per-facet colour
+  jitter, palette-knife patches in the textures and noise creases. Skin and hair are smooth; beard and moustache are real volume.
 
 ## Rig
 
@@ -81,7 +83,8 @@ Blender may not import `pell_meshopt.glb`, so use the raw or quantized file. The
 
 ## Known limitations
 
-- The face is a stylised simplification of the painting. It has the long angular face, scar, salt-and-pepper stubble, deep-set eyes and a wry corner. It is not a likeness at portrait level.
+- The face is a stylised simplification of the painting: angular face with high cheekbones, deep-set brown eyes, closed wry
+  half-smile (his left corner higher), trimmed moustache and grey goatee, the pale scar on his right cheek. It is not a likeness at portrait level.
 - Pockets are not real cavities. Hands "in pockets" are hidden inside the coat and trousers.
 - The coat is skinned, not cloth-simulated. In `Resting`, the back of the coat passes into the seat.
 - I've verified the files in three.js (`npm test`, `npm run check`). Blender is untested; see above.
@@ -97,8 +100,8 @@ npm run check     # re-import out/pell.glb, play each clip, render renders/check
 npm run renders   # renders/final/
 ```
 
-The build runs in headless Chromium through Playwright. `tools/render.mjs` currently points at the locally cached
-Chromium (`~/.cache/ms-playwright/chromium-1252`); edit `executablePath` there if yours differs.
+The build runs in headless Chromium through Playwright. The tools use the newest Chromium in `~/.cache/ms-playwright`
+(`npx playwright install chromium`); set `PELL_CHROME=/path/to/chrome` to use another.
 
 Useful extra flags for `tools/render.mjs`: `--pose neutral,pointing --views bustL,face --only Coat,Brass --lights neutral`.
 

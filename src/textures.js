@@ -49,6 +49,27 @@ function canvasTex(size, paint, { srgb = true } = {}) {
   t.anisotropy = 4;
   return t;
 }
+// palette-knife patches: angular polygons of lighter/darker paint with hard edges
+function patches(ctx, size, rand, { count, size: ps, light, dark, alpha = 0.3 }) {
+  for (let i = 0; i < count; i++) {
+    const x = rand() * size, y = rand() * size, r = ps * (0.4 + rand());
+    const g = dark + (light - dark) * rand();
+    const c = Math.round(255 * Math.min(1, g));
+    ctx.fillStyle = `rgba(${c},${c},${c},${alpha * (0.5 + rand() * 0.5)})`;
+    const n = 3 + Math.floor(rand() * 3), a0 = rand() * Math.PI * 2, stretch = 0.35 + rand() * 0.5;
+    const pts = [];
+    for (let k = 0; k < n; k++) {
+      const a = a0 + (k / n) * Math.PI * 2 + (rand() - 0.5) * 0.8;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r * stretch]);
+    }
+    const rot = rand() * Math.PI;
+    wrapDraw(ctx, size, x, y, r, (px, py) => {
+      ctx.beginPath();
+      pts.forEach(([u, v], k) => { const X = px + u * Math.cos(rot) - v * Math.sin(rot), Y = py + u * Math.sin(rot) + v * Math.cos(rot); k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+      ctx.closePath(); ctx.fill();
+    });
+  }
+}
 const fill = (ctx, size, g) => { const c = Math.round(255 * g); ctx.fillStyle = `rgb(${c},${c},${c})`; ctx.fillRect(0, 0, size, size); };
 
 export function makeTextures() {
@@ -61,30 +82,31 @@ export function makeTextures() {
   });
   // waxed canvas: broad knife strokes + faint weave
   T.canvas = canvasTex(1024, (ctx, s) => {
-    const r = rng(23); fill(ctx, s, 0.86);
+    const r = rng(23); fill(ctx, s, 0.84);
+    patches(ctx, s, r, { count: 900, size: 70, light: 1.08, dark: 0.6, alpha: 0.35 });
     strokes(ctx, s, r, { count: 700, len: 90, width: 26, light: 1.0, dark: 0.62, alpha: 0.22 });
     strokes(ctx, s, r, { count: 1600, len: 30, width: 6, light: 1.0, dark: 0.6, alpha: 0.2 });
     ctx.globalAlpha = 0.07;
     for (let i = 0; i < s; i += 4) { ctx.fillStyle = '#000'; ctx.fillRect(i, 0, 1, s); ctx.fillRect(0, i, s, 1); }
     ctx.globalAlpha = 1;
   });
-  // knit: chunky stitch loops
+  // loose hand-woven knit (scarf, knit layer): chunky threads with dark gaps between them
   T.knit = canvasTex(512, (ctx, s) => {
-    const r = rng(37); fill(ctx, s, 0.7);
-    const cols = 16, rows = 16, cw = s / cols, rh = s / rows;
-    for (let j = 0; j < rows; j++)
-      for (let i = 0; i < cols; i++) {
-        const x = i * cw + cw / 2, y = j * rh + rh / 2;
-        for (const side of [-1, 1]) {
-          const g = 0.82 + r() * 0.2;
-          const c = Math.round(255 * g);
+    const r = rng(37); fill(ctx, s, 0.35);
+    const n = 22, st = s / n;
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = i * st, y = j * st, over = (i + j) % 2;
+        for (const dir of [0, 1]) {
+          const g = 0.78 + r() * 0.24 - (dir === over ? 0 : 0.12);
+          const c = Math.round(255 * Math.min(1, g));
           ctx.fillStyle = `rgb(${c},${c},${c})`;
-          ctx.beginPath();
-          ctx.ellipse(x + side * cw * 0.2, y, cw * 0.22, rh * 0.48, side * 0.45, 0, Math.PI * 2);
-          ctx.fill();
+          const jx = (r() - 0.5) * st * 0.18, jy = (r() - 0.5) * st * 0.18;
+          if (dir === 0) ctx.fillRect(x + jx, y + st * 0.2 + jy, st * 1.0, st * 0.6);
+          else ctx.fillRect(x + st * 0.2 + jx, y + jy, st * 0.6, st * 1.0);
         }
       }
-    strokes(ctx, s, r, { count: 300, len: 20, width: 4, light: 1.0, dark: 0.5, alpha: 0.15 });
+    strokes(ctx, s, r, { count: 400, len: 16, width: 2, light: 1.0, dark: 0.45, alpha: 0.25 });
   });
   // plaid shirt (actual colours)
   T.plaid = canvasTex(512, (ctx, s) => {
@@ -100,7 +122,8 @@ export function makeTextures() {
   });
   // cotton/drill for trousers
   T.cloth = canvasTex(512, (ctx, s) => {
-    const r = rng(53); fill(ctx, s, 0.85);
+    const r = rng(53); fill(ctx, s, 0.84);
+    patches(ctx, s, r, { count: 450, size: 40, light: 1.06, dark: 0.62, alpha: 0.3 });
     strokes(ctx, s, r, { count: 900, len: 40, width: 10, light: 1.0, dark: 0.6, alpha: 0.2, angle: Math.PI / 2, angleJitter: 0.8 });
     ctx.globalAlpha = 0.06;
     for (let i = 0; i < s * 2; i += 5) { ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - s, s); ctx.stroke(); }
@@ -109,13 +132,16 @@ export function makeTextures() {
   // leather: mottled, scuffs
   T.leather = canvasTex(512, (ctx, s) => {
     const r = rng(67); fill(ctx, s, 0.85);
+    patches(ctx, s, r, { count: 300, size: 30, light: 1.05, dark: 0.65, alpha: 0.25 });
     strokes(ctx, s, r, { count: 700, len: 22, width: 12, light: 1.0, dark: 0.6, alpha: 0.2 });
     strokes(ctx, s, r, { count: 260, len: 14, width: 2, light: 1.0, dark: 1.0, alpha: 0.25 }); // light scratches
   });
   // hair: long streaks
   T.hair = canvasTex(512, (ctx, s) => {
-    const r = rng(79); fill(ctx, s, 0.8);
-    strokes(ctx, s, r, { count: 1400, len: 70, width: 4, light: 1.0, dark: 0.45, alpha: 0.35, angle: 0.3, angleJitter: 1.2 });
+    const r = rng(79); fill(ctx, s, 0.72);
+    // long strands running along v (the UVs follow the sweep of the hair), with lighter sunlit strands on top
+    strokes(ctx, s, r, { count: 1800, len: 150, width: 5, light: 0.95, dark: 0.35, alpha: 0.45, angle: Math.PI / 2, angleJitter: 0.25 });
+    strokes(ctx, s, r, { count: 700, len: 110, width: 2, light: 1.0, dark: 0.85, alpha: 0.45, angle: Math.PI / 2, angleJitter: 0.3 });
   });
   // metal: brushed
   T.metal = canvasTex(256, (ctx, s) => {
@@ -133,7 +159,7 @@ export function makeMaterials(T) {
   };
   std('Skin', T.skin, { roughness: 0.7 });
   std('Hair', T.hair, { roughness: 0.75 });
-  std('Eye', null, { roughness: 0.35 });
+  std('Eye', null, { roughness: 0.22 });
   std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
   std('Shirt', T.plaid, { roughness: 0.9, side: THREE.DoubleSide });

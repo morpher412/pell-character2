@@ -190,14 +190,36 @@ function finalizeIndexed(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJi
   return geo;
 }
 
-function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitter = 0.03, uvScale = 3, smooth = false, facetSize = 0, sdf = null, facet = 0.25, uvFn = null } = {}) {
+function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitter = 0.03, uvScale = 3, smooth = false, facetSize = 0, sdf = null, facet = 0.25, gridFacet = 0.15, crumple = null, uvFn = null } = {}) {
   let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(raw.positions), 3));
   geo.setIndex(raw.indices);
-  let smoothN = null;
-  if (smooth) { geo.computeVertexNormals(); }
+  if (crumple) {
+    // worn-cloth creases: ridged noise pushed along the normal (stretched along `crumpleAxis` so folds hang)
+    geo.computeVertexNormals();
+    const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+    const [amp, f, ax = [1, 0.35, 1]] = crumple;
+    for (let i = 0; i < P.length; i += 3) {
+      const x = P[i] * f * ax[0], y = P[i + 1] * f * ax[1], z = P[i + 2] * f * ax[2];
+      const r = 1 - Math.abs(noise3(x, y, z)) * 2 + 0.5 * (1 - Math.abs(noise3(x * 2.1 + 9, y * 2.1, z * 2.1)) * 2);
+      const d = amp * r * 0.6;
+      P[i] += N[i] * d; P[i + 1] += N[i + 1] * d; P[i + 2] += N[i + 2] * d;
+    }
+  }
+  // lofted cloth: smooth shading with only a hint of the facet normal, so the rings never show as hard bands;
+  // the palette-knife look comes from the per-facet colour jitter and the brush textures instead
+  geo.computeVertexNormals();
   geo = geo.toNonIndexed();
-  if (!smooth) geo.computeVertexNormals(); // non-indexed => face normals
+  if (!smooth && !sdf) {
+    const sm = geo.attributes.normal.array.slice();
+    geo.computeVertexNormals(); // non-indexed => face normals
+    const fn = geo.attributes.normal.array, k = gridFacet;
+    for (let i = 0; i < fn.length; i += 3) {
+      const x = sm[i] * (1 - k) + fn[i] * k, y = sm[i + 1] * (1 - k) + fn[i + 1] * k, z = sm[i + 2] * (1 - k) + fn[i + 2] * k;
+      const l = Math.hypot(x, y, z) || 1;
+      fn[i] = x / l; fn[i + 1] = y / l; fn[i + 2] = z / l;
+    }
+  } else if (sdf) geo.computeVertexNormals();
   const P = geo.attributes.position.array, Nn = geo.attributes.normal.array;
   const cnt = P.length / 3;
   const col = new Float32Array(cnt * 3), uv = new Float32Array(cnt * 2);

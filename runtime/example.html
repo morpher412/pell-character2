@@ -42,19 +42,25 @@
     controls.target.set(0, 1.0, 0);
     controls.update();
 
-    // the game's look: warm amber key from above-left, cool teal rim from behind
-    const key = new THREE.DirectionalLight('#ffc98f', 3.0);
-    key.position.set(-2.2, 3.6, 2.4);
+    // the game's look: warm amber key from above-left, only a faint teal from behind (a strong back light floods him teal)
+    const key = new THREE.DirectionalLight('#ffc894', 5.0);
+    key.position.set(-1.8, 3.4, 2.6);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 2.2, bottom: -0.2 });
     key.shadow.normalBias = 0.01;
     scene.add(key);
-    const rim = new THREE.DirectionalLight('#4fd1c5', 2.6);
-    rim.position.set(1.8, 2.2, -2.8);
+    const rim = new THREE.DirectionalLight('#4fd1c5', 0.5);
+    rim.position.set(1.6, 1.6, -3.4);
     scene.add(rim);
-    scene.add(new THREE.HemisphereLight('#8a9ca0', '#3a2a1e', 1.1));
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#1d2a2a', roughness: 1 }));
+    const backFill = new THREE.DirectionalLight('#9a7a5e', 2.0);
+    backFill.position.set(-0.5, 3, -3);
+    scene.add(backFill);
+    const fill = new THREE.DirectionalLight('#b08a6a', 0.45);
+    fill.position.set(2, 1.2, 3);
+    scene.add(fill);
+    scene.add(new THREE.HemisphereLight('#7a6250', '#2a1e16', 1.1));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#141210', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
