@@ -70,9 +70,9 @@ export function buildHair() {
 
   const P = [], I = [], CO = [], UV = [], PW = [];
   // one lock: centreline pts (>= 3), width/thickness profile, colour along it
-  const K = 15, M = 7;
+  const K = 15, M = 6, LAMBDA = 0.1;
   function lock(path, { w = 0.018, h = 0.007, wave = 0.005, freq = 2, twist = 1.0, col, tip = 1.15, root = 0.7, proj = 1 }) {
-    const ph = rnd() * 6.28, ph2 = rnd() * 6.28;
+    const ph2 = rnd() * 6.28;
     const cen = [], tan = [], out = [];
     for (let k = 0; k <= K; k++) {
       const t = k / K;
@@ -84,13 +84,19 @@ export function buildHair() {
       tan.push(norm(sub(b, a)));
       out.push(norm(sub(cen[k], [CC[0], Math.min(cen[k][1], CC[1] + 0.02), CC[2]])));
     }
-    // lateral waves in the surface plane
+    // waves in the surface plane: neighbouring locks wave together (phase from where they grow, wavelength
+    // fixed along the hair), so the mane forms S-waves rather than loose noodles
+    const r0 = cen[0], ph = r0[0] * 35 + r0[1] * 50 + r0[2] * 25 + rnd() * 0.8;
+    let arc = 0;
+    const offs = [];
     for (let k = 0; k <= K; k++) {
       const t = k / K;
+      if (k) arc += Math.hypot(...sub(cen[k], cen[k - 1]));
       const side = norm(cross(tan[k], out[k]));
-      const env = smoothstep(0.0, 0.25, t);
-      cen[k] = add(add(cen[k], scl(side, wave * env * Math.sin(t * freq * 6.28 + ph))), scl(out[k], 0.35 * wave * env * Math.sin(t * freq * 6.28 * 0.7 + ph2)));
+      const env = smoothstep(0.0, 0.3, t);
+      offs.push(add(scl(side, wave * env * Math.sin((arc / LAMBDA) * 6.28 * freq + ph)), scl(out[k], 0.35 * wave * env * Math.sin((arc / LAMBDA) * 6.28 * 0.7 + ph2))));
     }
+    for (let k = 0; k <= K; k++) cen[k] = add(cen[k], offs[k]);
     const base = P.length / 3, uo = rnd() * 4, len = cen.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, cen[k - 1])) : 0), 0);
     let acc = 0;
     for (let k = 0; k <= K; k++) {
@@ -99,7 +105,7 @@ export function buildHair() {
       const nrm = norm(sub(out[k], scl(tan[k], dot(out[k], tan[k]))));
       const bin = norm(cross(tan[k], nrm));
       // tapered: full width a little after the root, to a point at the tip
-      const prof = Math.min(1, 0.55 + t * 3) * Math.pow(1 - t, 0.75);
+      const prof = Math.min(1, 0.55 + t * 3) * (1 - 0.94 * Math.pow(smoothstep(0.35, 1, t), 1.15));
       const tw = twist * Math.sin(t * 3.1 + ph);
       for (let m = 0; m < M; m++) {
         const th = (m / M) * Math.PI * 2;
@@ -144,34 +150,36 @@ export function buildHair() {
       const g0 = layer ? hairlineG(psi0) + R(0.35, 0.8) : hairlineG(psi0) - 0.04;
       const g1 = layer ? R(2.3, 2.8) : R(1.8, 2.4);
       const H = (layer ? R(0.012, 0.018) : R(0.008, 0.014)) * (0.75 + 0.7 * Math.abs(psi0)) * (psi0 < 0 ? 1.15 : 1);
-      const fan = R(0.5, 0.9), drift = (psi0 >= 0 ? 1 : -1) * R(0.05, 0.25);
+      // swept up and back, and over toward his right (the viewer's left in the bust)
+      const fan = R(0.45, 0.85), drift = psi0 > 0.35 ? R(0.0, 0.15) : -R(0.12, 0.35);
       const grey = smoothstep(0.55, 0.95, Math.abs(psi0)) * (psi0 < 0 ? 0.8 : 0.45) + (rnd() < 0.05 ? 0.4 : 0);
       lock((t) => {
         const g = lerp(g0, g1, t);
         const psi = psi0 * (1 + fan * t) + drift * t;
         const lift = 0.001 + H * smoothstep(0.0, 0.45, t) * (1 - 0.35 * t) + 0.012 * smoothstep(0.8, 1, t) ** 2;
         return onTop(psi, g, lift);
-      }, { w: R(0.015, 0.022), h: R(0.011, 0.014), wave: R(0.007, 0.011), freq: R(1.1, 1.9), col: pick(grey) });
+      }, { w: R(0.02, 0.03), h: R(0.012, 0.016), wave: R(0.007, 0.01), freq: R(0.9, 1.1), col: pick(grey) });
     }
   }
   // 2. sides: from the temples straight back above the ears (the ears stay clear), flaring out wide, then down
   // behind the ears to the nape; ends curl out. Fuller on his right (-x), as painted.
   for (const s of [1, -1])
-    for (let layer = 0; layer < 2; layer++)
-      for (let i = 0; i < 15; i++) {
-        const y0 = lerp(layer ? 0.125 : 0.105, layer ? 0.07 : 0.03, i / 14) + R(-0.005, 0.005);
-        const a0 = hairlineA(y0, s) - (layer ? -0.25 : 0.04);
+    for (let layer = 0; layer < 3; layer++)
+      for (let i = 0; i < 12; i++) {
+        const y0 = lerp([0.105, 0.115, 0.125][layer], [0.03, 0.05, 0.07][layer], i / 11) + R(-0.005, 0.005);
+        const a0 = hairlineA(y0, s) - [0.04, -0.1, -0.25][layer];
         const da = R(1.1, 1.5), dy = R(0.1, 0.15) + (0.1 - y0) * 0.25;
-        const flare = (layer ? R(0.03, 0.05) : R(0.018, 0.034)) * (s < 0 ? 1.35 : 0.9);
+        // layered volume behind the ears: inner, middle and outer locks, so it never lifts off as a hoop
+        const flare = [R(0.01, 0.018), R(0.018, 0.028), R(0.026, 0.038)][layer] * (s < 0 ? 1.2 : 0.65);
         const grey = (y0 > 0.085 ? 0.45 : 0.15) * (s < 0 ? 1.1 : 0.7);
         lock((t) => {
           const aa = a0 + da * (1 - Math.pow(1 - t, 1.6));
           const a = s * aa;
           const y = y0 - dy * Math.pow(t, 1.8) + 0.02 * smoothstep(0.8, 1, t) ** 2;
           // close to the head over the temple and the ear, flaring out behind the ear
-          const lift = 0.005 + 0.004 * layer + flare * smoothstep(1.65, 2.3, aa) + 0.024 * smoothstep(0.75, 1, t) ** 2;
+          const lift = 0.005 + 0.004 * layer + flare * smoothstep(1.5, 2.4, aa) + 0.014 * smoothstep(0.75, 1, t) ** 2;
           return onCyl(a, y, lift);
-        }, { w: R(0.015, 0.022), h: R(0.011, 0.014), wave: R(0.012, 0.018), freq: R(1.1, 1.8), col: pick(grey), tip: layer ? 1.4 : 1.15 });
+        }, { w: R(0.022, 0.03) + 0.004 * layer, h: R(0.012, 0.016) + 0.002 * layer, wave: R(0.01, 0.015), freq: R(0.9, 1.1), col: pick(grey), tip: layer === 2 ? 1.4 : 1.15 });
       }
   // 3. back: from the crown down over the nape to the collar, waving, ends curling out
   for (let i = 0; i < 30; i++) {
@@ -182,26 +190,33 @@ export function buildHair() {
       const a = Math.PI + (a0 - Math.PI) * (1 + 0.15 * t);
       const y = y0 - dy * t + 0.02 * smoothstep(0.8, 1, t) ** 2;
       const side = smoothstep(0.5, 1.3, Math.abs(a0 - Math.PI));
-      const lift = 0.006 + (0.012 + 0.02 * side) * Math.sin(Math.PI * Math.min(1, t * 1.1)) + 0.018 * smoothstep(0.75, 1, t) ** 2;
+      const lift = 0.006 + (0.01 + 0.014 * side) * smoothstep(0.0, 0.6, t) + 0.016 * smoothstep(0.75, 1, t) ** 2;
       return onCyl(a, y, lift);
-    }, { w: R(0.018, 0.025), h: R(0.012, 0.015), wave: R(0.012, 0.018), freq: R(1.1, 1.7), col: pick(0.1) });
+    }, { w: R(0.024, 0.032), h: R(0.013, 0.017), wave: R(0.01, 0.015), freq: R(0.9, 1.1), col: pick(0.1) });
   }
   // 4. the grey streak on his right temple, sweeping back above the ear, on the outside of the mane
   for (let i = 0; i < 4; i++) {
     const y0 = 0.09 - i * 0.01;
     const a0 = hairlineA(y0, -1) - 0.03;
-    lock((t) => { const aa = a0 + 1.35 * (1 - Math.pow(1 - t, 1.6)); return onCyl(-aa, y0 - 0.09 * Math.pow(t, 1.8), 0.012 + 0.035 * smoothstep(1.65, 2.3, aa) + 0.012 * smoothstep(0.8, 1, t) ** 2); },
-      { w: R(0.022, 0.03), h: 0.012, wave: 0.009, freq: 1.3, col: mix(COL.silver, COL.grey, rnd() * 0.5), root: 0.85, tip: 1.1 });
+    lock((t) => { const aa = a0 + 1.35 * (1 - Math.pow(1 - t, 1.6)); return onCyl(-aa, y0 - 0.09 * Math.pow(t, 1.8), 0.02 + 0.03 * smoothstep(1.5, 2.4, aa) + 0.012 * smoothstep(0.8, 1, t) ** 2); },
+      { w: R(0.022, 0.03), h: 0.012, wave: 0.009, freq: 1.0, col: mix(COL.silver, COL.grey, rnd() * 0.5), root: 0.85, tip: 1.1 });
   }
   // 5. loose locks: over the forehead, and down the temples (ending above the ears)
-  for (const [psi0, g1] of [[-0.42, 0.42], [-0.18, 0.5], [0.12, 0.52]]) {
-    const g0 = 1.05;
-    lock((t) => onTop(psi0 - 0.12 * t, lerp(g0, g1, t), 0.018 * (1 - t) + 0.005 + 0.004 * Math.sin(t * 9)),
-      { w: 0.01, h: 0.0045, wave: 0.004, freq: 1.5, col: pick(0), tip: 1.0, proj: 0 });
+  for (const [psi0, g1, w] of [[-0.5, 0.36, 0.016], [-0.34, 0.4, 0.013], [-0.16, 0.46, 0.011], [0.14, 0.5, 0.01]]) {
+    const g0 = 1.0;
+    lock((t) => onTop(psi0 - 0.14 * t, lerp(g0, g1, t), 0.02 * (1 - t) + 0.005 + 0.003 * Math.sin(t * 7)),
+      { w, h: 0.006, wave: 0.006, freq: 1.0, col: pick(0), tip: 1.0, proj: 0 });
+  }
+  // a fringe of short locks just behind the hairline, so it is never one hard edge
+  for (let i = 0; i < 16; i++) {
+    const psi0 = lerp(-0.85, 0.85, i / 15) + R(-0.04, 0.04);
+    const g0 = hairlineG(psi0) - 0.02, dg = R(0.35, 0.6);
+    lock((t) => onTop(psi0 * (1 + 0.3 * t) - 0.1 * t, g0 + dg * t, 0.002 + 0.01 * smoothstep(0, 0.6, t)),
+      { w: R(0.012, 0.018), h: 0.008, wave: 0.004, freq: 1.0, col: pick(0.1), tip: 1.1 });
   }
   for (const s of [-1, 1]) {
     const a0 = hairlineA(0.085, s) + 0.06;
-    lock((t) => onCyl(s * (a0 - 0.1 * t), 0.09 - 0.06 * t, 0.008 + 0.006 * Math.sin(Math.PI * t)), { w: 0.012, h: 0.005, wave: 0.004, freq: 1.2, col: pick(s < 0 ? 0.8 : 0.4), proj: 0 });
+    lock((t) => onCyl(s * (a0 - 0.1 * t), 0.09 - 0.06 * t, 0.008 + 0.006 * Math.sin(Math.PI * t)), { w: 0.014, h: 0.006, wave: 0.004, freq: 1.0, col: pick(s < 0 ? 0.8 : 0.4) });
   }
 
   // cap: a thin dark layer on the scalp under the locks, its edge kept behind the hairline

@@ -26,7 +26,7 @@ function raster(W, H, ax, ay, bx, by, cx, cy, cb) {
 
 // geo: finalized head geometry (world positions, normals, uv, color); canvas: the painted face texture (multiplier);
 // paint: ImageData of the bust; toLocal: world -> head-local; mask(local) -> 0..1 extra fade (e.g. below the beard)
-export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
+export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, paintMask = () => 1, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
   const R = paintRot(cam.yaw, cam.pitch, cam.roll);
   const P = geo.attributes.position.array, N = geo.attributes.normal.array, UV = geo.attributes.uv.array, C = geo.attributes.color.array;
   const I = geo.index.array, n = P.length / 3;
@@ -73,7 +73,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, lig
     const k = Math.min(PW - 1, Math.max(0, Math.floor(u))) + Math.min(PH - 1, Math.max(0, Math.floor(v))) * PW;
     return sstep(0.0035, 0.0012, depth[k] - z);
   };
-  const weight = (f, u, v, z, m) => sstep(0.3, 0.62, f) * m * (m > 0 ? visible(u, v, z) : 0);
+  const weight = (f, u, v, z, m) => sstep(0.3, 0.62, f) * m * (m > 0 ? visible(u, v, z) * paintMask(u, v) : 0);
 
   // painting pixels that are not the face: transparent background and the teal rim light on the far edge
   const paintOK = (c) => sstep(40, 230, c[3]) * sstep(0.0, -0.12, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1));
@@ -82,7 +82,9 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, lig
   const s2l = (x) => { x = Math.min(255, Math.max(0, x)) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
   const l2s = (x) => 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(Math.min(1, x), 1 / 2.4) - 0.055);
   // the painting's colour, warm light colour and the renderer's shading divided out (the renderer lights it again)
-  const albedo = (c, e, ch) => (s2l(c[ch]) / Math.pow(Math.max(e[ch], 0.02), delight)) * gain[ch];
+  // (never boosted more than ~2.5x: the painting's deepest shadows stay dark instead of turning into glare)
+  const Eref = irr([0, 0.2, 0.98]);
+  const albedo = (c, e, ch) => (s2l(c[ch]) / Math.pow(Math.max(e[ch], 0.4 * Eref[ch]), delight)) * gain[ch];
 
   const SW = canvas.width, SH = canvas.height, T = SW * SH;
   const g = canvas.getContext('2d');
@@ -150,7 +152,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, lig
 
 // Projects the painting onto vertex colours (the hair): seen from the painting's viewpoint, unoccluded, facing it.
 // geos: geometries to colour; occluders: all geometries for the depth test; pw[i]: optional per-vertex weights.
-export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], lights = [], hemi = null, delight = 0.5, gain = [1, 1, 1], strength = 1 }) {
+export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], lights = [], hemi = null, delight = 0.5, gain = [1, 1, 1], strength = 1, centre = null }) {
   const R = paintRot(cam.yaw, cam.pitch, cam.roll);
   const PW = paint.width, PH = paint.height, depth = new Float32Array(PW * PH).fill(-1e9);
   const project = (geo) => {
@@ -194,10 +196,11 @@ export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], l
       }
     return o.map((x) => x / cnt);
   };
-  // painted hair, not painted skin: dark, greyish, or the bright golden sunlit locks
+  // painted hair, not painted skin: skin is the saturated orange of mid to high brightness
   const hairLike = (c) => {
     const lum = (c[0] + c[1] + c[2]) / 3, mx = Math.max(c[0], c[1], c[2]), sat = mx > 0 ? (mx - Math.min(c[0], c[1], c[2])) / mx : 0;
-    return Math.max(sstep(100, 70, lum), sstep(0.45, 0.3, sat), sstep(165, 205, lum) * sstep(0.6, 0.67, c[1] / (c[0] + 1)));
+    const gr = c[1] / (c[0] + 1);
+    return 1 - sstep(0.48, 0.6, sat) * sstep(85, 110, lum) * (1 - sstep(190, 220, lum)) * sstep(0.7, 0.64, gr);
   };
   geos.forEach((geo, gi) => {
     const { U, V, Z } = project(geo), N = geo.attributes.normal.array, C = geo.attributes.color.array, n = U.length;
@@ -205,14 +208,17 @@ export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], l
       const nn = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
       const f = R[2][0] * nn[0] + R[2][1] * nn[1] + R[2][2] * nn[2];
       const k = Math.min(PW - 1, Math.max(0, Math.floor(U[v]))) + Math.min(PH - 1, Math.max(0, Math.floor(V[v]))) * PW;
-      const vis = sstep(0.004, 0.0015, depth[k] - Z[v]);
+      const vis = sstep(0.014, 0.007, depth[k] - Z[v]);
       if (vis <= 0) continue;
       const c = sample(U[v], V[v]);
       const ok = sstep(60, 230, c[3]) * sstep(0.02, -0.1, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1)) * hairLike(c);
       const w = strength * vis * ok * sstep(-0.1, 0.35, f) * (pw[gi] ? pw[gi][v] : 1);
       if (w <= 0) continue;
+      // light divided out against the mane's overall direction (centre given) rather than each lock's own normal
+      let ln = nn;
+      if (centre) { const l = toLocal([geo.attributes.position.array[v * 3], geo.attributes.position.array[v * 3 + 1], geo.attributes.position.array[v * 3 + 2]]); const d = [l[0] - centre[0], l[1] - centre[1], l[2] - centre[2]], m = Math.hypot(...d) || 1; ln = d.map((x) => x / m); }
       for (let ch = 0; ch < 3; ch++) {
-        const al = (s2l(c[ch]) / Math.pow(Math.max(irr(nn, ch), 0.02), delight)) * gain[ch];
+        const al = (s2l(c[ch]) / Math.pow(Math.max(irr(ln, ch), 0.05), delight)) * gain[ch];
         C[v * 3 + ch] += (al - C[v * 3 + ch]) * w;
       }
     }

@@ -470,7 +470,7 @@ export function paintFaceTexture(THREE) {
     const len = (mo > 0.5 ? 0.0035 : go > 0.5 ? 0.004 : 0.0016) * (0.6 + rnd() * 0.8);
     const l = Math.hypot(dx, 1);
     g.lineWidth = (0.22 + rnd() * 0.2) * MM;
-    g.strokeStyle = grey ? 'rgba(255,252,244,0.5)' : 'rgba(34,22,16,0.42)';
+    g.strokeStyle = grey ? 'rgba(255,252,244,0.35)' : 'rgba(34,22,16,0.26)';
     const [ax, ay] = PX(x, y), [bx, by] = PX(x + (dx / l) * len, y - len / l);
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   }

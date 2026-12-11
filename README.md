@@ -59,13 +59,18 @@ Blender may not import `pell_meshopt.glb`, so use the raw or quantized file. The
 
 ## Model
 
-- 1.80 m tall, metres, Y-up, facing +Z. Feet at the origin. About 101k triangles, 11 meshes, one per material.
-- Materials: Face (hand-painted face texture: scar, crow's feet, lash lines, brows, beard strands), Skin, Hair (strand texture),
+- 1.80 m tall, metres, Y-up, facing +Z. Feet at the origin. About 143k triangles, 11 meshes, one per material.
+- Materials: Face (the approved neutral bust painting projected onto the head, blended into a procedural painted texture
+  at the sides and back), Skin, Hair (separate wavy locks, strand texture, the painting's hair colours projected on),
   Eye, Eyelids, Coat, Knit (scarf and knit layer), Shirt (plaid), Trousers, Leather (boots, satchel, strap, buttons),
   Brass (sun brooch, buckles). Base colours are in vertex colours (`COLOR_0`), multiplied by tileable
   brush-stroke textures. Keep vertex colours enabled in your shader.
 - The style is painterly. Cloth is smooth-shaded with only a hint of the facet normal (no hard bands), with per-facet colour
   jitter, palette-knife patches in the textures and noise creases. Skin and hair are smooth; beard and moustache are real volume.
+- The face is a bake of the bust painting (`refs/neutral.png`): the head is fitted to the painting's landmarks
+  (`BUST_CAM` in `src/head.js`, `tools/landmarks.mjs`), the painting is camera-projected from that view, and the render
+  lights' shading is divided out (`src/bake.js`) so the face, lit again, shows the painting's own light. The face, eyes,
+  lids and hair therefore don't receive shadow maps (their shadows are painted in); they still cast them.
 
 ## Rig
 
@@ -83,8 +88,9 @@ Blender may not import `pell_meshopt.glb`, so use the raw or quantized file. The
 
 ## Known limitations
 
-- The face is a stylised simplification of the painting: angular face with high cheekbones, deep-set brown eyes, closed wry
-  half-smile (his left corner higher), trimmed moustache and grey goatee, the pale scar on his right cheek. It is not a likeness at portrait level.
+- The face matches the painting best from the bust's own viewpoint (about 10° to his right). Seen from the side it falls back
+  to the procedural paint, and features painted at a grazing angle (nose sides) are a little smeared.
+- The hair is built from about 250 locks; it is fuller and wavier than before, but still simpler and less golden than the painted mane.
 - Pockets are not real cavities. Hands "in pockets" are hidden inside the coat and trousers.
 - The coat is skinned, not cloth-simulated. In `Resting`, the back of the coat passes into the seat.
 - I've verified the files in three.js (`npm test`, `npm run check`). Blender is untested; see above.
@@ -109,7 +115,8 @@ Useful extra flags for `tools/render.mjs`: `--pose neutral,pointing --views bust
 
 - `src/sdf.js`: signed-distance modelling primitives and Surface Nets meshing (head, hair, hands, boots, scarf, satchel, brass).
 - `src/geo.js`: lofted grids (coat, sleeves, trousers, shirt, knit), meshoptimizer decimation, facet colour and UVs.
-- `src/head.js`: head, hair, eyes and lids, plus the painted face texture.
+- `src/head.js`: head, eyes and lids, the bust camera fit, plus the procedural face texture. `src/hair.js`: the hair locks.
+- `src/bake.js`: projects the bust painting onto the face texture and the hair colours.
 - `src/clothes.js`: all clothing and gear. Proportions live in `COAT_RINGS` and the ring tables.
 - `src/rig.js`: joint positions, skeleton, skin weighting. `src/poses.js`: two-bone IK poses and export clips.
 - `src/textures.js`: procedural brush-stroke textures and materials.

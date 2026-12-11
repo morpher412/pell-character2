@@ -40,7 +40,7 @@ export class PellCharacter {
       if (o.isMesh) {
         o.castShadow = shadows;
         // the face is a projection of the painted bust, its shadows are painted in: it receives none
-        o.receiveShadow = shadows && !['Face', 'Eye', 'Eyelids'].includes(o.material.name);
+        o.receiveShadow = shadows && !['Face', 'Eye', 'Eyelids', 'Hair'].includes(o.material.name);
         // skinned meshes move away from their bind-pose bounds; avoid popping out of view
         o.frustumCulled = false;
         if (o.morphTargetDictionary && 'EyesClosed' in o.morphTargetDictionary) this.lids = o;

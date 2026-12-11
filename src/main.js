@@ -141,7 +141,7 @@ window.api = {
     if (!loaded) {
       const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bin.buffer, '');
       loaded = gltf;
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !['Face', 'Eye', 'Eyelids'].includes(o.material.name); o.frustumCulled = false; } });
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !['Face', 'Eye', 'Eyelids', 'Hair'].includes(o.material.name); o.frustumCulled = false; } });
       scene.add(gltf.scene);
       if (pell) pell.group.visible = false;
     }
