@@ -30,21 +30,58 @@ const FAR_EDGE = [[100, 832], [200, 845], [250, 830], [280, 816], [320, 818], [3
 // outside it the painting shows hair (or the ear) where the model has skin, so the procedural paint is used there
 const SKIN = [[600, 205], [625, 196], [645, 190], [670, 167], [700, 147], [715, 125], [750, 119], [790, 135], [825, 162], [837, 195], [830, 250], [816, 280],
   [818, 320], [805, 350], [795, 380], [782, 400], [760, 440], [740, 470], [740, 560], [560, 560], [566, 400], [566, 330], [567, 295], [572, 260], [582, 228]];
-function skinMask(W, H, blur = 9) {
+// the skin outline drawn into a mask (grown by `grow` px, softened by `blur` px)
+function skinCanvas(W, H, grow, blur) {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  g.filter = `blur(${blur}px)`;
-  g.fillStyle = '#fff';
+  if (blur) g.filter = `blur(${blur}px)`;
+  g.fillStyle = g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
   g.beginPath();
   const k = W / 1254;
   SKIN.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
-  // (shrunk by the blur radius, so the fade lies inside the painted skin)
   g.closePath(); g.fill();
-  const d = g.getImageData(0, 0, W, H).data, m = new Float32Array(W * H);
+  if (grow) { g.lineWidth = grow * 2 * k; g.stroke(); }
+  return g.getImageData(0, 0, W, H).data;
+}
+function skinMask(W, H, grow, blur) {
+  const d = skinCanvas(W, H, grow, blur), m = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) m[i] = Math.min(1, Math.max(0, (d[i * 4] / 255 - 0.5) * 2.2 + 0.5));
   return (u, v) => m[Math.min(H - 1, Math.max(0, Math.floor(v))) * W + Math.min(W - 1, Math.max(0, Math.floor(u)))];
+}
+// the painting with its skin carried on outward past the outline (a normalised blur of the skin just inside it, so
+// smooth skin colour, no smears): where the model's forehead and temples reach further than the painted skin (the
+// painting shows hair there) they continue in the painting's own tone instead of meeting the paler procedural
+// paint at an edge
+function skinFill(paint) {
+  const W = paint.width, H = paint.height, k = W / 1254;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const src = mk();
+  src.getContext('2d').putImageData(paint, 0, 0);
+  const path = (g, shrink) => {
+    const cx = SKIN.reduce((a, p) => a + p[0], 0) / SKIN.length, cy = SKIN.reduce((a, p) => a + p[1], 0) / SKIN.length;
+    g.beginPath();
+    SKIN.forEach(([x, y], i) => {
+      const l = Math.hypot(x - cx, y - cy) || 1, X = (x - ((x - cx) / l) * shrink) * k, Y = (y - ((y - cy) / l) * shrink) * k;
+      i ? g.lineTo(X, Y) : g.moveTo(X, Y);
+    });
+    g.closePath();
+  };
+  const inner = mk(), gi = inner.getContext('2d');
+  path(gi, 12); gi.clip(); gi.drawImage(src, 0, 0);
+  const out = mk(), go = out.getContext('2d');
+  for (const r of [40, 22, 10]) { go.filter = `blur(${r * k}px)`; go.drawImage(inner, 0, 0); }
+  // the painting itself over it, faded out softly just inside the outline
+  const sharp = mk(), gs = sharp.getContext('2d');
+  gs.filter = `blur(${5 * k}px)`; gs.fillStyle = '#fff'; path(gs, 6); gs.fill();
+  gs.filter = 'none'; gs.globalCompositeOperation = 'source-in'; gs.drawImage(src, 0, 0);
+  go.filter = 'none';
+  go.drawImage(sharp, 0, 0);
+  const img = go.getImageData(0, 0, W, H);
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 8 ? 255 : 0;
+  return img;
 }
 const farEdge = (v) => {
   if (v <= FAR_EDGE[0][0]) return FAR_EDGE[0][1];
@@ -71,7 +108,7 @@ function relightHair(g, mass = 0.65) {
     const ml = Math.hypot(...m0) || 1, n = [m0[0] + KB[0], m0[1] + KB[1], m0[2] + KB[2]], nl = Math.hypot(...n) || 1;
     N[i] = n[0] / nl; N[i + 1] = n[1] / nl; N[i + 2] = n[2] / nl;
     // (the paintings' light and shade from the unbent mane direction)
-    const t = Math.min(2.5, tgt(m0.map((x) => x / ml)) / Tup);
+    const t = Math.min(2.0, tgt(m0.map((x) => x / ml)) / Tup);
     // (the boost is limited in brightness only: the light's hue, warm key or teal rim, is always divided out)
     const E = [0, 1, 2].map((ch) => irr([N[i], N[i + 1], N[i + 2]], ch)), lum = E[0] + E[1] + E[2], f = Math.max(1, (0.25 * (Eup[0] + Eup[1] + Eup[2])) / Math.max(lum, 1e-4));
     for (let ch = 0; ch < 3; ch++) C[i + ch] *= (GAIN[ch] * t) / Math.max(E[ch] * f, 1e-3);
@@ -114,11 +151,24 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
   addPart({ name: 'head', raw: head.raw, mat: 'Face', colorFn: head.color, weights: chainWeights(['Neck', 'Head'], { blend: 0.03 }),
     post: (geo) => {
       headGeo = geo;
+      // soft normals: half the head's overall form, half its own surface. The painting carries the face's light and
+      // shade; under the brows and the nose the own normals face down so far that the de-lit colour there would have
+      // to be brighter than white (clipped: dark slabs under the brows)
+      {
+        const P = geo.attributes.position.array, N = geo.attributes.normal.array, k = 0.45;
+        for (let i = 0; i < P.length; i += 3) {
+          const l = toLocal([P[i], P[i + 1], P[i + 2]]);
+          const r = [l[0] / 0.075, l[1] / 0.1, (l[2] + 0.02) / 0.09], rl = Math.hypot(...r) || 1;
+          const n = [N[i] * (1 - k) + (r[0] / rl) * k, N[i + 1] * (1 - k) + (r[1] / rl) * k, N[i + 2] * (1 - k) + (r[2] / rl) * k], nl = Math.hypot(...n) || 1;
+          N[i] = n[0] / nl; N[i + 1] = n[1] / nl; N[i + 2] = n[2] / nl;
+        }
+        geo.attributes.normal.needsUpdate = true;
+      }
       // the approved neutral bust painting, projected from its own viewpoint, is the face's colour
       if (!paint) return;
       const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-      const skin = skinMask(paint.width, paint.height);
-      skinTone = bakeBust(geo, M.Face.map.image, paint, BUST_CAM, {
+      const skin = skinMask(paint.width, paint.height, 34, 12);
+      skinTone = bakeBust(geo, M.Face.map.image, skinFill(paint), BUST_CAM, {
         toLocal,
         ...LIGHTS,
         gain: [1.5, 1.72, 1.98],

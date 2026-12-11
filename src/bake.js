@@ -84,7 +84,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
   // the painting's colour, warm light colour and the renderer's shading divided out (the renderer lights it again)
   // (never boosted more than ~2.5x: the painting's deepest shadows stay dark instead of turning into glare)
   const Eref = irr([0, 0.2, 0.98]);
-  const albedo = (c, e, ch) => (s2l(c[ch]) / Math.pow(Math.max(e[ch], 0.4 * Eref[ch]), delight)) * gain[ch];
+  const albedo = (c, e, ch) => (s2l(c[ch]) / Math.pow(Math.max(e[ch], 0.22 * Eref[ch]), delight)) * gain[ch];
 
   const SW = canvas.width, SH = canvas.height, T = SW * SH;
   const g = canvas.getContext('2d');

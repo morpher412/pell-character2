@@ -1,6 +1,6 @@
 // Pell's head, neck, hair, eyes, eyelids. Modelled in head-local space (origin HC), metres.
 import { sphere, ellipsoid, roundCone, roundBox, union, subtract, smin, smax, smoothstep, clamp, fbm, noise3, lerp } from './sdf.js';
-import { srgb, mix, sdfMesh, mapPoints, grid, orient } from './geo.js';
+import { srgb, mix, scale3, sdfMesh, mapPoints, grid, orient } from './geo.js';
 
 export const HC = [0, 1.666, 0.004]; // head centre in world
 export const HS = 1.0; // overall head scale
@@ -198,14 +198,14 @@ export function headColor(p) {
   if (z > 0.03) {
     // deep-set eyes: darker sockets under the brow ridge
     const eo = Math.hypot((ax - EYE.x) / 0.024, (y - EYE.y - 0.003) / 0.016);
-    c = mix(c, C.skinDark, smoothstep(1.25, 0.45, eo) * 0.5);
+    c = mix(c, C.skinDark, smoothstep(1.25, 0.45, eo) * 0.22);
     // brows: heavy, low, slightly arched
     const bx = (ax - 0.007) / 0.05;
     if (bx > -0.1 && bx < 1.1) {
       const by = browY(ax);
       const th = 0.005 * (1 - 0.45 * bx);
       const bn = noise3(x * 900, y * 900, 3);
-      c = mix(c, mix(C.brow, C.beardGrey, bn > 0.6 ? 0.5 : 0), smoothstep(th, th * 0.3, Math.abs(y - by)) * 0.75 * smoothstep(1.1, 0.8, bx));
+      c = mix(c, mix(C.brow, C.beardGrey, bn > 0.6 ? 0.5 : 0), smoothstep(th, th * 0.3, Math.abs(y - by)) * 0.4 * smoothstep(1.1, 0.8, bx));
     }
     // nostrils
     c = mix(c, C.mouth, smoothstep(0.004, 0.0015, Math.hypot(ax - 0.0072, (y + 0.0292) * 1.6)) * smoothstep(0.089, 0.093, z) * 0.85);
@@ -329,7 +329,7 @@ export function lidColor(center, r) {
     const o = clamp((Math.atan2(Math.abs(q[0]), q[2]) * Math.sign(q[0] * (center[0] > 0 ? 1 : -1)) / EYE_AZ + 1) / 2, 0, 1);
     // lash line along the lower edge of the upper lid
     const lash = smoothstep(0.12, 0.0, el - (lowerEl(o) + 0.05)) * 0.0 + smoothstep(0.1, 0.02, el - Math.min(el, 9));
-    const base = mix(C.skin, C.skinDark, 0.35);
+    const base = scale3(C.skin, 1.2);
     return mix(base, srgb('#24160E'), clamp(lash, 0, 1) * 0);
   };
 }
@@ -399,7 +399,7 @@ export function paintFaceTexture(THREE) {
     line(curve((t) => [s * (EYE.x - 0.012 + 0.026 * t), EYE.y - 0.009 + lift - 0.0028 * Math.sin(t * Math.PI)], 0, 1, 10), 0.55, wrinkle, 0.5);
     line(curve((t) => [s * (EYE.x - 0.008 + 0.024 * t), EYE.y - 0.015 + lift - 0.003 * Math.sin(t * Math.PI)], 0, 1, 10), 0.5, wrinkle, 0.3);
     // upper lid crease, deep under the brow
-    line(curve((t) => [s * (EYE.x - 0.013 + 0.027 * t), EYE.y + 0.0078 + 0.0022 * Math.sin(t * Math.PI)], 0, 1, 10), 0.9, 'rgb(96,60,44)', 0.55);
+    line(curve((t) => [s * (EYE.x - 0.013 + 0.027 * t), EYE.y + 0.0078 + 0.0022 * Math.sin(t * Math.PI)], 0, 1, 10), 0.9, 'rgb(96,60,44)', 0.3);
     // laugh lines: soft painted shading, not grooves
     const hi = s < 0 ? 0.004 : 0;
     for (let k = 0; k < 3; k++)
@@ -412,7 +412,7 @@ export function paintFaceTexture(THREE) {
       const by = browY(ax) + (rnd() - 0.5) * th * 1.4;
       const len = 0.004 + rnd() * 0.004;
       const grey = rnd() < 0.12;
-      line([[s * ax, by], [s * (ax + len), by + 0.0016 - 0.0028 * bx]], 0.45, grey ? 'rgb(176,166,156)' : 'rgb(56,38,28)', 0.55);
+      line([[s * ax, by], [s * (ax + len), by + 0.0016 - 0.0028 * bx]], 0.45, grey ? 'rgb(176,166,156)' : 'rgb(56,38,28)', 0.35);
     }
     // cheekbone warmth / weathering
     blob(s * 0.05, -0.002, 14, 9, 'rgb(200,120,100)', 0.25);
@@ -424,7 +424,7 @@ export function paintFaceTexture(THREE) {
       return [s * EYE.x + r * Math.sin(az) * Math.cos(el), EYE.y + r * Math.sin(el)];
     };
     line(curve((o) => edge(o, (q) => upperEl(q, undefined, s), LID_R), 0.02, 1, 24), 1.3, 'rgb(30,18,12)', 0.85);
-    line(curve((o) => edge(o, (q) => upperEl(q, undefined, s) + 0.28, LID_R + 0.05), 0.12, 0.95, 20), 0.8, 'rgb(90,54,40)', 0.55);
+    line(curve((o) => edge(o, (q) => upperEl(q, undefined, s) + 0.28, LID_R + 0.05), 0.12, 0.95, 20), 0.8, 'rgb(90,54,40)', 0.3);
     line(curve((o) => edge(o, (q) => lowerEl(q, undefined, s), LID_R), 0.15, 0.98, 20), 0.6, 'rgb(70,40,30)', 0.5);
   }
   // weathering: fine short lines over cheeks, forehead and round the eyes
@@ -478,7 +478,7 @@ export function paintFaceTexture(THREE) {
   for (let i = 0; i < 2600; i++) {
     const x = (rnd() - 0.5) * 0.15, ax = Math.abs(x);
     let y;
-    if (ax < 0.056) y = hairlineWavy(ax) - 0.004 + rnd() * 0.01;
+    if (ax < 0.056) { y = hairlineWavy(ax) - 0.001 + rnd() * 0.008; if (rnd() < 0.6) continue; }
     else y = -0.02 + rnd() * 0.1;
     const z = surfZ(x, y);
     if (ax >= 0.056 && z < 0.0) continue;
@@ -487,7 +487,7 @@ export function paintFaceTexture(THREE) {
     const dx = ax < 0.056 ? (rnd() - 0.5) * 0.004 + x * 0.05 : -Math.sign(x) * 0.002;
     g.lineWidth = (0.3 + rnd() * 0.3) * MM;
     const grey = ax > 0.04 && rnd() < 0.6;
-    g.strokeStyle = grey ? 'rgba(200,192,182,0.5)' : 'rgba(46,32,24,0.45)';
+    g.strokeStyle = grey ? 'rgba(200,192,182,0.4)' : 'rgba(46,32,24,0.32)';
     const [ax0, ay0] = PX(x, y), [bx, by] = PX(x + dx, y + len);
     g.beginPath(); g.moveTo(ax0, ay0); g.lineTo(bx, by); g.stroke();
   }
