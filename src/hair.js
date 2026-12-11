@@ -10,8 +10,8 @@ import { smoothstep, smax, lerp, clamp, noise3 } from './sdf.js';
 
 // colours as painted (lit, as they look in the busts); the bake divides the render lights out (src/pell.js)
 const COL = {
-  deep: srgb('#1E1610'), dark: srgb('#33261C'), mid: srgb('#5A4230'), warm: srgb('#84582E'),
-  gold: srgb('#C48C44'), blond: srgb('#C8A878'), grey: srgb('#6E665F'), silver: srgb('#8E867E'),
+  deep: srgb('#1E1610'), cap: srgb('#2A1E16'), dark: srgb('#33261C'), mid: srgb('#5A4230'), warm: srgb('#84582E'),
+  gold: srgb('#D89C50'), blond: srgb('#C8A878'), grey: srgb('#57514C'), silver: srgb('#6E6862'),
 };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -140,7 +140,7 @@ export function buildHair() {
         const depth = smoothstep(0.003, 0.03, r - surfR(dq));
         const lit = smoothstep(0.45, 0.85, dot(dq, SUN)) * depth * smoothstep(0.35, 0.9, t) * gold;
         const bd = pts.band ? pts.band[Math.round(clamp(t, 0, 1) * (pts.band.length - 1))] : 0;
-        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * (sy < 0 ? 1 + 0.6 * sy : 1) * lerp(0.52, 1.45, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.85 : 0.5, 1.08, depth);
+        const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * (sy < 0 ? 1 + 0.6 * sy : 1) * lerp(0.52, 1.45, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
         const c = mix(col, COL.gold, lit);
         CO.push(c[0] * shade, c[1] * shade, c[2] * shade);
         UV.push(uo + (m / M) * 0.12, acc * 4);
@@ -215,7 +215,7 @@ export function buildHair() {
     const n = noise3(p[0] * 28 + 3.1, p[1] * 28, p[2] * 28 - 1.7);
     let c = mix(COL.dark, COL.mid, smoothstep(-0.45, 0.45, n));
     c = mix(c, COL.warm, 0.85 * smoothstep(-0.15, -0.6, d[0]) * smoothstep(-0.5, 0.3, noise3(p[0] * 40 - 5, p[1] * 40, p[2] * 40)));
-    return scl(c, R(0.88, 1.12));
+    return scl(c, R(0.7, 1.25));
   };
   const greyed = (c, g) => (g > 0 ? mix(c, rnd() < 0.5 ? COL.grey : COL.silver, clamp(g, 0, 0.92)) : c);
   for (const { d, p, edge } of roots) {
@@ -231,10 +231,10 @@ export function buildHair() {
     // the temples, above and in front of the ears: swept straight back over the tops of the ears, close to the
     // head; on his right this is the grey streak
     const temple = p[0] < -0.045 && p[1] > -0.005 && p[1] < 0.1 && p[2] > -0.05;
-    const streak = temple && p[1] > 0.015;
+    const streak = temple && p[1] > 0.03 && p[1] < 0.088 && p[2] > -0.035;
     let v0, H, grav, stiff, L;
     if (temple) {
-      v0 = [0, lerp(0.9, 0.5, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.005, 0.009) + (streak ? R(0.006, 0.01) : 0); grav = R(7, 10); stiff = 0.14; L = R(0.14, 0.2);
+      v0 = [0, lerp(0.6, 0.3, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.005, 0.009) + (streak ? R(0.006, 0.01) : 0); grav = R(7, 10); stiff = 0.14; L = R(0.14, 0.2);
     } else {
       // combed up and back off the forehead (and over toward his right), back from the temples, down at the back
       v0 = norm([d[0] * lerp(0.55, 0.15, back) - (0.12 * top + 0.3 * front) * (1 - back), lerp(0.6, -1.3, back) - 0.25 * side * (1 - back) - 0.35 * front, lerp(-1, -0.2, back)]);
@@ -254,12 +254,12 @@ export function buildHair() {
     const hang = Math.max(side, back) * (temple ? 0.4 : 1);
     const pts = waved(path.pts, p, R(0.004, 0.008) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.7 * hang), lerp(R(0.08, 0.12), R(0.06, 0.08), hang));
     // grey: the streak, and salt and pepper through the sides (more on his right) and a little on top
-    const col = streak ? greyed(baseCol(p, d), R(0.8, 0.95)) : baseCol(p, d);
+    const col = streak ? scl(greyed(baseCol(p, d), R(0.6, 0.92)), R(0.6, 1)) : baseCol(p, d);
     // salt and pepper: single grey strands through the sides (more on his right), a few on top
     const grey = streak ? 0 : side * (p[0] < 0 ? 0.28 : 0.2) + 0.03;
     clump(pts, {
-      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front), h: R(0.006, 0.009), n: rnd() < 0.35 ? 3 : 2, col, grey,
-      gold: streak ? 0 : rnd() < (d[0] < -0.2 ? 0.75 : 0.25) ? R(0.6, 1) : 0, tip: streak ? 1.05 : 1.15, root: edge ? 0.75 : 0.55,
+      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front) * (streak ? 0.75 : 1), h: R(0.006, 0.009), n: rnd() < 0.35 ? 3 : 2, col, grey,
+      gold: streak ? 0 : rnd() < (d[0] < -0.2 ? 0.85 : 0.3) ? R(0.7, 1) : 0, tip: streak ? 1.05 : 1.15, root: edge ? 0.75 : 0.55,
       grow: 0.7 * flare(norm(sub(pts[pts.length - 1], CC))),
     });
   }
@@ -274,13 +274,45 @@ export function buildHair() {
     if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.0007, 0.0012), h: 0.0008, K: 16, M: 3, gold: 1, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
   }
 
+  // occlusion: hair lying further out close by shades what is under it, so the gaps and the inside of the mane are
+  // dark as painted and only the outer locks catch the light
+  {
+    const cell = 0.014, key = (x, y, z) => `${x},${y},${z}`, grid = new Map(), nv = P.length / 3;
+    const rad = new Float32Array(nv);
+    for (let v = 0; v < nv; v++) {
+      const q = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+      rad[v] = Math.hypot(...sub(q, CC));
+      const k = key(Math.floor(q[0] / cell), Math.floor(q[1] / cell), Math.floor(q[2] / cell));
+      let list = grid.get(k);
+      if (!list) grid.set(k, (list = []));
+      list.push(v);
+    }
+    for (let v = 0; v < nv; v++) {
+      const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
+      let occ = 0;
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (let k = -1; k <= 1; k++) {
+            const list = grid.get(key(cx + i, cy + j, cz + k));
+            if (!list) continue;
+            for (const u of list) {
+              if (rad[u] < rad[v] + 0.002) continue;
+              const dd = Math.hypot(P[u * 3] - x, P[u * 3 + 1] - y, P[u * 3 + 2] - z);
+              if (dd < cell) occ += 1 - dd / cell;
+            }
+          }
+      const k = lerp(1, 0.6, smoothstep(0, 8, occ));
+      CO[v * 3] *= k; CO[v * 3 + 1] *= k; CO[v * 3 + 2] *= k;
+    }
+  }
+
   // cap: a thin dark layer on the scalp under the locks, its edge kept behind the hairline
   const cap = (p) => smax(head(p) - 0.0035, hairRegion(p, false) + 0.004, 0.003);
   const capRaw = sdfMesh(cap, [-0.1, -0.1, -0.13], [0.1, 0.14, 0.12], 0.003, { targetTris: 6000, maxError: 0.002 });
   const capCol = [], capUV = [];
   for (let i = 0; i < capRaw.positions.length; i += 3) {
     const p = [capRaw.positions[i], capRaw.positions[i + 1], capRaw.positions[i + 2]];
-    capCol.push(...COL.deep);
+    capCol.push(...COL.cap);
     capUV.push(Math.atan2(p[0], p[1] + 0.2) * 7, Math.atan2(-p[2], p[1] + 0.2) * 2.2);
   }
   const toWorld = (q) => [q[0] * HS + HC[0], q[1] * HS + HC[1], q[2] * HS + HC[2]];

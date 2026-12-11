@@ -160,6 +160,8 @@ export function makeMaterials(T) {
   };
   std('Skin', T.skin, { roughness: 0.7 });
   std('Hair', T.hair, { roughness: 0.88 });
+  // dry hair: almost no specular sheen (a plastic sheen over every lock would lift its darks and look wet)
+  M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12 });
   std('Eye', null, { roughness: 0.22 });
   std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
