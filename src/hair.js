@@ -173,7 +173,7 @@ export function buildHair() {
       const nr = norm(tang(outward(p), tn)), bn = norm(cross(tn, nr));
       const env = smoothstep(0.0, 0.035, arc), crest = Math.sin((arc / lam) * 6.28 * 0.8 + ph2);
       band.push(env * crest);
-      return add(add(p, scl(bn, amp * env * Math.sin((arc / lam) * 6.28 + ph))), scl(nr, 1.0 * amp * env * (0.5 + 0.5 * crest)));
+      return add(add(p, scl(bn, amp * env * Math.sin((arc / lam) * 6.28 + ph))), scl(nr, 1.5 * amp * env * (0.5 + 0.5 * crest)));
     });
     out.band = band;
     return out;
@@ -231,37 +231,43 @@ export function buildHair() {
     const streak = temple && p[1] > 0.03 && p[1] < 0.088 && p[2] > -0.035;
     // his left temple, the far side in the bust: thick hair falling down beside the face over the ear to the jaw
     const farT = p[0] > 0.04 && p[1] > -0.005 && p[1] < 0.095 && p[2] > -0.05;
+    // the front hairline on his left: swept down and out over the top corner of the forehead to the temple
+    const sweepL = edge && p[0] > -0.004 && p[0] <= 0.05 && p[2] > 0.0 && p[1] > 0.04;
+    // the parting, a little to his left: the top is combed out to both sides, so the mane is wide, not a crest
+    const sgn = p[0] < 0.012 ? -1 : 1;
     let v0, H, grav, stiff, L;
     if (farT) {
-      v0 = [0.1, lerp(0.2, -0.3, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.009, 0.016); grav = R(16, 24); stiff = 0.06; L = R(0.13, 0.19);
+      v0 = [0.15, lerp(-0.2, -0.7, smoothstep(0.02, 0.08, p[1])), -0.8]; H = R(0.01, 0.018); grav = R(16, 24); stiff = 0.06; L = R(0.12, 0.17);
+    } else if (sweepL) {
+      v0 = norm([R(0.5, 0.9), -1, 0.1]); H = R(0.005, 0.01); grav = R(8, 14); stiff = 0.04; L = R(0.09, 0.14);
     } else if (temple) {
       v0 = [0, lerp(0.6, 0.3, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.006, 0.01); grav = R(12, 18); stiff = 0.1; L = R(0.14, 0.2);
     } else {
       // combed up and back off the forehead (and over toward his right), back from the temples, down at the back
-      v0 = norm([d[0] * lerp(0.55, 0.15, back) - (0.12 * top + 0.3 * front) * (1 - back), lerp(0.6, -1.3, back) - 0.25 * side * (1 - back) - 0.35 * front, lerp(-1, -0.2, back)]);
+      v0 = norm([d[0] * lerp(0.55, 0.15, back) + (0.45 * sgn * top - 0.3 * front) * (1 - back), lerp(0.6, -1.3, back) - 0.25 * side * (1 - back) - 0.35 * front, lerp(-1, -0.2, back)]);
       // (body: the mane stands well off the head on top and at the front, swept up and back)
-      H = R(0.6, 1.1) * lerp(lerp(0.015, 0.016, back), 0.016, front) * (d[0] < -0.3 ? 1.12 : 1) * (d[0] < 0 ? lerp(1, 0.6, side * (1 - back)) : 1) * (1 + 0.5 * top * (1 - back));
+      H = R(0.6, 1.1) * lerp(lerp(0.015, 0.016, back), 0.016, front) * (d[0] < -0.3 ? 1.12 : 1) * (d[0] < 0 ? 1 + 0.6 * smoothstep(0.3, 0.75, -d[0]) * smoothstep(-0.2, 0.35, d[1]) * (1 - back) : 1) * (1 + 0.15 * top * (1 - back)) * (1 + 0.35 * Math.max(side, back));
       grav = lerp(9, 16, Math.max(side, back)) * R(0.8, 1.2); stiff = lerp(0.12, 0.04, Math.max(side, back));
       L = edge ? R(0.11, 0.17) : R(0.13, 0.22) * lerp(1, 0.85, back);
     }
     // behind and below the ears the mane stands off the head, in S-waves, the ends curling out
-    const fl = R(0.026, 0.05), curl = R(0.006, 0.016) + R(0.01, 0.022) * Math.max(side, back);
-    const arc = !temple && rnd() < 0.5 ? R(0.008, 0.018) * Math.max(top, front * 0.7) * (1 - back) : 0;
+    const fl = R(0.026, 0.05), curl = R(0.006, 0.016) + R(0.014, 0.03) * Math.max(side, back);
+    const arc = !temple && !sweepL && rnd() < 0.5 ? R(0.008, 0.016) * Math.max(top, front * 0.7) * (1 - back) : 0;
     const yEnd = R(-0.14, -0.105) - 0.012 * back;
     const path = trace(d, v0, {
-      L, yEnd, grav, stiff, drift: -0.6 * top, ear: p[0] < 0 || !farT,
+      L, yEnd, grav, stiff, drift: sweepL ? 0 : 0.8 * sgn * top, ear: p[0] < 0 || !farT,
       lift: (u, dd, s) => 0.0015 + H * (1 - Math.exp(-s / 0.022)) + fl * flare(dd) + curl * smoothstep(0.7, 1, u) ** 2 + arc * Math.sin(Math.PI * Math.min(1, u * 1.6)),
     });
     if (!path) continue;
     const hang = Math.max(side, back) * (temple ? 0.4 : 1);
-    const pts = waved(path.pts, p, R(0.006, 0.011) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.2 * hang), lerp(R(0.08, 0.12), R(0.08, 0.11), hang));
+    const pts = waved(path.pts, p, R(0.007, 0.012) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.35 * hang), lerp(R(0.08, 0.12), R(0.08, 0.11), hang));
     // grey: the streak, and salt and pepper through the sides (more on his right) and a little on top
     // (the streak a soft lock: grey mixed through brown, its edges fading into the dark mane around it)
     const col = streak ? scl(greyed(baseCol(p, d), R(0.45, 0.8)), R(0.7, 1)) : baseCol(p, d);
     // salt and pepper: single grey strands through the sides (more on his right), a few on top
     const grey = streak ? 0.3 : side * (p[0] < 0 ? 0.2 : 0.14) + 0.03 + (temple ? 0.2 : 0);
     clump(pts, {
-      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front), h: R(0.006, 0.009) * (streak ? 0.6 : 1), n: streak || rnd() < 0.35 ? 3 : 2, col, grey,
+      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front) * (farT ? 1.45 : 1), h: R(0.006, 0.009) * (streak ? 0.6 : 1), n: streak || farT || rnd() < 0.35 ? 3 : 2, col, grey,
       gold: streak ? 0 : rnd() < (d[0] < -0.2 ? 0.55 : 0.25) ? R(0.5, 0.9) : 0, tip: streak ? 1.05 : 1.15, root: edge ? 0.75 : 0.55,
       grow: 0.7 * flare(norm(sub(pts[pts.length - 1], CC))),
     });
@@ -291,6 +297,32 @@ export function buildHair() {
     const H = R(0.012, 0.025);
     const path = trace(d, v0, { L: R(0.06, 0.13), yEnd: -0.08, grav: R(2, 8), drift: R(-1, 1), lift: (u, dd, s) => 0.004 + H * (1 - Math.exp(-s / 0.02)) + 0.012 * u * u });
     if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.0007, 0.0012), h: 0.0008, K: 16, M: 3, gold: 1, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
+  }
+
+  // the cap's edge (kept off the ears and sideburns, below)
+  const capOff = (p) => Math.max(0.05 - Math.abs(p[0]), p[1] - 0.012 - 0.006 * Math.sin(p[2] * 180 + 1) - 0.003 * Math.sin(p[2] * 430), -0.05 - p[2]);
+  const capEdge = (p) => Math.max(hairRegion(p, true) + 0.004, -capOff(p));
+  // the hairline: fine short hairs lying close on the skin across the cap's edge, combed the way the locks go, so hair
+  // and skin meet in strokes as painted, not along the edge of a shell
+  {
+    const pts0 = [];
+    for (let k = 0; k < 200000 && pts0.length < 900; k++) {
+      const z = R(-1, 1), a = R(-Math.PI, Math.PI), d = [Math.sqrt(1 - z * z) * Math.sin(a), z, Math.sqrt(1 - z * z) * Math.cos(a)];
+      if (d[1] < -0.7 || d[2] < -0.6) continue;
+      const p = add(CC, scl(d, surfR(d)));
+      const b = capEdge(p);
+      if (b > 0.003 || b < -0.007 || onEar(p) || p[2] < -0.035 || p[1] < -0.005) continue;
+      if (pts0.some((q) => Math.hypot(...sub(q.p, p)) < 0.0024)) continue;
+      pts0.push({ d, p, b });
+    }
+    for (const { d, p, b } of pts0) {
+      const top = smoothstep(0.35, 0.85, d[1]), front = smoothstep(0.3, 0.8, d[2]);
+      const v0 = norm([(p[0] < 0.012 ? -1 : 1) * 0.25 * top + R(-0.15, 0.15), lerp(0.15, 0.9, front) - (p[1] < 0.02 ? 0.5 : 0), -1]);
+      const path = trace(d, v0, { L: R(0.012, 0.028) * (b > 0 ? 0.7 : 1), yEnd: -0.2, grav: 0, stiff: 0.1, ear: false, lift: (u) => 0.0006 + 0.0016 * u });
+      if (!path) continue;
+      const g = p[0] < -0.045 && p[1] > 0.02 ? R(0.4, 0.8) : p[1] < 0.03 ? R(0.1, 0.4) : rnd() < 0.15 ? R(0.3, 0.6) : 0;
+      strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0009, 0.0017), h: 0.0007, K: 6, M: 3, col: greyed(mix(COL.dark, COL.mid, R(0.3, 0.9)), g), root: 0.95, tip: 1.1, taper: 0.05 });
+    }
   }
 
   // occlusion: hair lying further out close by shades what is under it, so the gaps and the inside of the mane are
@@ -328,7 +360,6 @@ export function buildHair() {
   // cap: a thin dark layer on the scalp under the locks, its edge kept behind the hairline
   // (thinning to nothing at its edge, so skin and hair meet without a step; kept off the ears and the sideburns,
   // where the skin shows between the short hairs as painted)
-  const capOff = (p) => Math.max(0.05 - Math.abs(p[0]), p[1] - 0.012 - 0.006 * Math.sin(p[2] * 180 + 1) - 0.003 * Math.sin(p[2] * 430), -0.05 - p[2]);
   const cap = (p) => {
     const r = hairRegion(p, true) + 0.004;
     return smax(smax(head(p) - lerp(0.0005, 0.0035, smoothstep(0, 0.016, -r)), r, 0.003), -capOff(p), 0.004);
@@ -338,7 +369,7 @@ export function buildHair() {
   for (let i = 0; i < capRaw.positions.length; i += 3) {
     const p = [capRaw.positions[i], capRaw.positions[i + 1], capRaw.positions[i + 2]];
     // (thin hair over skin toward its edge, so the cap never ends in a hard dark line on the skin)
-    const b = Math.max(hairRegion(p, true) + 0.004, -capOff(p));
+    const b = capEdge(p);
     // (and as flat-lying hair, not a dark helmet: mid to dark brown in broad patches)
     const hc = mix(COL.dark, COL.mid, smoothstep(-0.4, 0.5, noise3(p[0] * 30 + 3.1, p[1] * 30, p[2] * 30 - 1.7)) * 0.7);
     capCol.push(...mix(srgb('#4A3426'), hc, smoothstep(0.0, 0.01, -b)));
