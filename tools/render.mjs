@@ -4,7 +4,7 @@ import { chromePath } from './chrome.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const views = arg('views', 'front,threeq,side,back').split(',');
+const views = arg('views', 'front,threeq,side,back').split(',').filter((v) => v !== 'none');
 const poses = arg('pose', 'rest').split(',');
 const out = path.resolve(arg('out', path.join(root, 'renders')));
 fs.mkdirSync(out, { recursive: true });
@@ -37,6 +37,15 @@ for (const pose of poses) {
     const file = path.join(out, `${pose}_${name}.png`);
     fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64'));
     console.log('wrote', file);
+  }
+}
+const paint = arg('paint');
+if (paint) {
+  const c = JSON.parse(fs.readFileSync(paint, 'utf8'));
+  for (const pose of poses) {
+    await page.evaluate((p) => window.api.pose(p), pose);
+    const url = await page.evaluate((o) => window.api.renderPaint(o), c);
+    fs.writeFileSync(path.join(out, `${pose}_paint.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
 }
 const check = arg('check');

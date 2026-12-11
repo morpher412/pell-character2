@@ -176,12 +176,13 @@ function finalizeIndexed(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJi
   const fs = facetSize || 0.04, seed = facetSeed++ * 17.13;
   for (let v = 0; v < cnt; v++) {
     const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], n = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
-    const c = colorFn ? colorFn(p, n) : color;
+    const c = raw.colors ? [raw.colors[v * 3], raw.colors[v * 3 + 1], raw.colors[v * 3 + 2]] : colorFn ? colorFn(p, n) : color;
     const val = 1 + noise3(p[0] / fs + seed, p[1] / fs, p[2] / fs) * jitter;
     const hn = noise3(p[0] / fs + 5.3, p[1] / fs - seed, p[2] / fs);
     col[v * 3] = Math.max(0, c[0] * val * (1 + hn * hueJitter)); col[v * 3 + 1] = Math.max(0, c[1] * val); col[v * 3 + 2] = Math.max(0, c[2] * val * (1 - hn * hueJitter));
     let r;
-    if (uvFn) r = uvFn(p, n);
+    if (raw.uvs) r = [raw.uvs[v * 2], raw.uvs[v * 2 + 1]];
+    else if (uvFn) r = uvFn(p, n);
     else { const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2]); r = ax >= ay && ax >= az ? [p[2], p[1]] : ay >= az ? [p[0], p[2]] : [p[0], p[1]]; r = [r[0] * uvScale, r[1] * uvScale]; }
     uv[v * 2] = r[0]; uv[v * 2 + 1] = r[1];
   }

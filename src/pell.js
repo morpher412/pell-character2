@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finalize, mirrorMesh } from './geo.js';
 import { buildSkeleton, applyWeights, chainWeights, single } from './rig.js';
-import { buildHead, buildHair, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, } from './head.js';
+import { buildHair } from './hair.js';
+import { buildHead, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, BUST_CAM, HC, HS } from './head.js';
+import { bakeBust, projectColors } from './bake.js';
 import { buildHand } from './hands.js';
 import { buildClothes } from './clothes.js';
 import { makeTextures, makeMaterials } from './textures.js';
@@ -11,19 +13,30 @@ import { makeTextures, makeMaterials } from './textures.js';
 const swapSide = (b) => (b.startsWith('Left') ? 'Right' + b.slice(4) : b.startsWith('Right') ? 'Left' + b.slice(5) : b);
 export const mirrorWeights = (fn) => (p) => fn([-p[0], p[1], p[2]]).map(([b, w]) => [swapSide(b), w]);
 
-export function buildPell({ withClothes = true } = {}) {
+export const PAINTED = ['Face', 'Eye', 'Eyelids'];
+const lin = (hex, k) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
+// the render lights (src/main.js, runtime/example.html): key, fill, warm bounce, hemisphere; head-local in the rest pose
+const LIGHTS = {
+  lights: [{ dir: [-1.8, 3.4, 2.6], c: lin('#ffc894', 5.0) }, { dir: [2, 1.2, 3], c: lin('#b08a6a', 0.45) }, { dir: [-0.5, 3, -3], c: lin('#9a7a5e', 2.0) }],
+  hemi: { sky: lin('#7a6250', 1.1), ground: lin('#2a1e16', 1.1) },
+};
+const toLocal = (p) => [(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS];
+export function buildPell({ withClothes = true, paint = null } = {}) {
   const T = makeTextures();
   const M = makeMaterials(T);
   M.Face = M.Skin.clone();
   M.Face.name = 'Face';
-  M.Face.roughness = 0.55;
+  M.Face.roughness = 0.78;
   M.Face.map = paintFaceTexture(THREE);
   const rig = buildSkeleton();
+  let headGeo = null, capGeo = null;
+  let skinTone = [1, 1, 1]; // procedural skin matched to the projected painting (set by the bake)
   const buckets = {};
   const stats = {};
   // part: { name, raw, mat, color|colorFn, weights, mirror?, opts }
   const addPart = (part) => {
     const geo = finalize(part.raw, { color: part.color, colorFn: part.colorFn, ...(part.opts || {}) });
+    if (part.post) part.post(geo);
     applyWeights(geo, part.weights, rig.index);
     (buckets[part.mat] ||= []).push(geo);
     const triCount = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -41,9 +54,29 @@ export function buildPell({ withClothes = true } = {}) {
 
   // ---- head & neck ----
   const head = buildHead();
-  addPart({ name: 'head', raw: head.raw, mat: 'Face', colorFn: head.color, weights: chainWeights(['Neck', 'Head'], { blend: 0.03 }), opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
+  addPart({ name: 'head', raw: head.raw, mat: 'Face', colorFn: head.color, weights: chainWeights(['Neck', 'Head'], { blend: 0.03 }),
+    post: (geo) => {
+      headGeo = geo;
+      // the approved neutral bust painting, projected from its own viewpoint, is the face's colour
+      if (!paint) return;
+      const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      skinTone = bakeBust(geo, M.Face.map.image, paint, BUST_CAM, {
+        toLocal,
+        ...LIGHTS,
+        gain: [1.4, 1.6, 1.85],
+        mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)),
+      }).ratio;
+      M.Face.map.needsUpdate = true;
+    },
+    opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
   const hair = buildHair();
-  addPart({ name: 'hair', raw: hair.raw, mat: 'Hair', colorFn: hair.color, weights: single('Head'), opts: { jitter: 0.1, facetSize: 0.015, sdf: hair.sdf, uvFn: hair.uvFn, indexed: true } });
+  addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
+  addPart({
+    name: 'hair', raw: hair.locks, mat: 'Hair', weights: single('Head'),
+    // the painting's hair colour (golden lit locks, the grey streak) where the bust shows it
+    post: (g) => paint && projectColors([g, capGeo], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, pw: [hair.locks.projW, null], ...LIGHTS, delight: 0.35, gain: [1.0, 1.0, 1.0], strength: 0.85 }),
+    opts: { jitter: 0.08, facetSize: 0.012, indexed: true },
+  });
   for (const s of [1, -1]) {
     const eye = buildEye(s);
     addPart({ name: 'eye' + s, raw: eye.raw, mat: 'Eye', colorFn: eye.color, weights: single(s > 0 ? 'LeftEye' : 'RightEye'), opts: { jitter: 0.0, indexed: true } });
@@ -64,7 +97,9 @@ export function buildPell({ withClothes = true } = {}) {
     const geo = mergeGeometries(list, false);
     const mesh = new THREE.SkinnedMesh(geo, M[mat]);
     mesh.name = 'Pell_' + mat;
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = true;
+    // the projected painting already carries the face's own shadows (nose, brow): no second, harder set
+    mesh.receiveShadow = !PAINTED.includes(mat);
     mesh.frustumCulled = false;
     group.add(mesh);
     mesh.bind(rig.skeleton, new THREE.Matrix4());
@@ -76,7 +111,8 @@ export function buildPell({ withClothes = true } = {}) {
   for (const s of [1, -1]) {
     const o = buildLids(s, false); // open (tucked under the skin)
     const c = buildLids(s, true); // closed
-    const col = lidColor(o.center, o.r);
+    const lc = lidColor(o.center, o.r);
+    const col = (p) => lc(p).map((v, i) => v * skinTone[i]);
     for (const [k, src] of [['up', o], ['lo', o]]) {
       const g = finalize(src[k], { colorFn: col, jitter: 0.0, indexed: true });
       const g2 = finalize(c[k], { colorFn: col, jitter: 0.0, indexed: true });
@@ -98,6 +134,7 @@ export function buildPell({ withClothes = true } = {}) {
   lids.morphTargetDictionary = { EyesClosed: 0 };
   lids.morphTargetInfluences = [0];
   lids.frustumCulled = false;
+  lids.castShadow = true;
   group.add(lids);
   lids.bind(rig.skeleton, new THREE.Matrix4());
   meshes.Eyelids = lids;

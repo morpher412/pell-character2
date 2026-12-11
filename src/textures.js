@@ -140,8 +140,8 @@ export function makeTextures() {
   T.hair = canvasTex(512, (ctx, s) => {
     const r = rng(79); fill(ctx, s, 0.72);
     // long strands running along v (the UVs follow the sweep of the hair), with lighter sunlit strands on top
-    strokes(ctx, s, r, { count: 1800, len: 150, width: 5, light: 0.95, dark: 0.35, alpha: 0.45, angle: Math.PI / 2, angleJitter: 0.25 });
-    strokes(ctx, s, r, { count: 700, len: 110, width: 2, light: 1.0, dark: 0.85, alpha: 0.45, angle: Math.PI / 2, angleJitter: 0.3 });
+    strokes(ctx, s, r, { count: 3200, len: 170, width: 2.5, light: 0.95, dark: 0.4, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.12 });
+    strokes(ctx, s, r, { count: 1400, len: 130, width: 1.5, light: 1.0, dark: 0.85, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.15 });
   });
   // metal: brushed
   T.metal = canvasTex(256, (ctx, s) => {
@@ -158,7 +158,7 @@ export function makeMaterials(T) {
     M[name] = m;
   };
   std('Skin', T.skin, { roughness: 0.7 });
-  std('Hair', T.hair, { roughness: 0.75 });
+  std('Hair', T.hair, { roughness: 0.88 });
   std('Eye', null, { roughness: 0.22 });
   std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });

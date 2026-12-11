@@ -7,6 +7,7 @@ import { buildPell } from './pell.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { POSES, applyPose, poseClips } from './poses.js';
 import { J } from './rig.js';
+import { HC, paintRot } from './head.js';
 
 const W = 900, H = 1200;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -120,6 +121,18 @@ function setView(v) {
   camera.updateProjectionMatrix();
 }
 
+// the approved neutral bust painting (projected onto the face at build time)
+const paintReady = (async () => {
+  const im = new Image();
+  im.src = 'refs/neutral.png';
+  await im.decode();
+  const c = document.createElement('canvas');
+  c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d');
+  g.drawImage(im, 0, 0);
+  return g.getImageData(0, 0, c.width, c.height);
+})();
+let paintData = null;
 let loaded = null;
 window.api = {
   // load an exported GLB back in, hide the procedural build, and pose it with one of its clips
@@ -128,7 +141,7 @@ window.api = {
     if (!loaded) {
       const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bin.buffer, '');
       loaded = gltf;
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = !['Face', 'Eye', 'Eyelids'].includes(o.material.name); o.frustumCulled = false; } });
       scene.add(gltf.scene);
       if (pell) pell.group.visible = false;
     }
@@ -149,7 +162,7 @@ window.api = {
   build(opts = {}) {
     if (pell) scene.remove(pell.group);
     const t0 = performance.now();
-    pell = buildPell(opts);
+    pell = buildPell({ paint: paintData, ...opts });
     scene.add(pell.group);
     for (const m of Object.values(pell.meshes)) addRim(m.material);
     return { ms: Math.round(performance.now() - t0), tris: pell.tris, stats: pell.stats };
@@ -173,6 +186,26 @@ window.api = {
     const out = {};
     for (const n of ['LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle4', 'RightHand', 'Hips']) out[n] = pell.rig.bones[n].getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
     return out;
+  },
+  // orthographic camera matching a fitted painting view (head-local yaw/pitch/roll, px per metre, head-origin pixel), cropped to x0..x1, y0..y1
+  renderPaint(c) {
+    const { yaw, pitch, roll, s, tx, ty, x0, y0, x1, y1, px = 2 } = c;
+    const R = paintRot(yaw, pitch, roll);
+    const ax = (i) => new THREE.Vector3(R[i][0], R[i][1], R[i][2]);
+    const hb = pell.rig.bones.Head; hb.updateWorldMatrix(true, false);
+    const hc = new THREE.Vector3(...HC).sub(new THREE.Vector3(...J.Head)).applyMatrix4(hb.matrixWorld);
+    const oc = new THREE.OrthographicCamera((x0 - tx) / s, (x1 - tx) / s, (ty - y0) / s, (ty - y1) / s, 0.05, 5);
+    oc.matrixAutoUpdate = false;
+    const m = new THREE.Matrix4().makeBasis(ax(0), ax(1), ax(2));
+    m.setPosition(hc.clone().add(ax(2).multiplyScalar(1.5)));
+    oc.matrix.copy(m); oc.matrixWorld.copy(m); oc.matrixWorldInverse.copy(m).invert(); oc.updateProjectionMatrix();
+    const w = Math.round((x1 - x0) * px), h = Math.round((y1 - y0) * px);
+    renderer.setSize(w, h);
+    rimUniforms.rimDir.value.copy(rim.position).normalize().transformDirection(oc.matrixWorldInverse);
+    renderer.render(scene, oc);
+    const url = renderer.domElement.toDataURL('image/png');
+    renderer.setSize(W, H);
+    return url;
   },
   faceTex() { return pell.materials.Face.map.image.toDataURL('image/png'); },
   only(mats) {
@@ -211,4 +244,4 @@ window.api = {
     return btoa(s);
   },
 };
-MeshoptSimplifier.ready.then(() => { window.apiReady = true; });
+Promise.all([MeshoptSimplifier.ready, paintReady]).then(([, p]) => { paintData = p; window.apiReady = true; });

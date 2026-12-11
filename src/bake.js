@@ -1,0 +1,221 @@
+// Bakes the owner's approved neutral bust painting onto Pell's face texture: a camera projection from the
+// painting's own viewpoint (fitted to the head, see BUST_CAM), faded into the procedural paint toward the
+// sides and back. Runs once at build time; the GLB carries the baked texture, not the painting.
+import { paintRot } from './head.js';
+
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// rasterise triangle (a,b,c in pixel coords) over integer pixel centres; cb(index, w0, w1, w2)
+function raster(W, H, ax, ay, bx, by, cx, cy, cb) {
+  const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx)));
+  const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+  const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  if (Math.abs(area) < 1e-9) return;
+  for (let y = y0; y <= y1; y++) {
+    const py = y + 0.5;
+    for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5;
+      const w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+      const w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+      const w2 = 1 - w0 - w1;
+      if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+      cb(x + y * W, w0, w1, w2);
+    }
+  }
+}
+
+// geo: finalized head geometry (world positions, normals, uv, color); canvas: the painted face texture (multiplier);
+// paint: ImageData of the bust; toLocal: world -> head-local; mask(local) -> 0..1 extra fade (e.g. below the beard)
+export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
+  const R = paintRot(cam.yaw, cam.pitch, cam.roll);
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array, UV = geo.attributes.uv.array, C = geo.attributes.color.array;
+  const I = geo.index.array, n = P.length / 3;
+  // the renderer's lights (head-local, rest pose; linear colour x intensity): their irradiance is divided out so
+  // that, lit again, the face shows the painting's own light and shadow
+  const LD = lights.map((l) => { const n = Math.hypot(...l.dir); return { d: l.dir.map((v) => v / n), c: l.c }; });
+  const irr = (nn) => [0, 1, 2].map((ch) => {
+    let e = hemi ? hemi.ground[ch] + (hemi.sky[ch] - hemi.ground[ch]) * (0.5 + 0.5 * nn[1]) : 0;
+    for (const l of LD) e += l.c[ch] * Math.max(0, nn[0] * l.d[0] + nn[1] * l.d[1] + nn[2] * l.d[2]);
+    return e;
+  });
+  const IU = new Float32Array(n), IV = new Float32Array(n), IZ = new Float32Array(n), F = new Float32Array(n), LT = new Float32Array(n * 3), MK = new Float32Array(n), RAD = new Float32Array(n);
+  for (let v = 0; v < n; v++) {
+    const l = toLocal([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
+    const q = R.map((r) => r[0] * l[0] + r[1] * l[1] + r[2] * l[2]);
+    IU[v] = cam.s * q[0] + cam.tx; IV[v] = -cam.s * q[1] + cam.ty; IZ[v] = q[2];
+    const nn = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
+    F[v] = R[2][0] * nn[0] + R[2][1] * nn[1] + R[2][2] * nn[2];
+    LT.set(irr(nn), v * 3);
+    MK[v] = mask(l);
+    RAD[v] = Math.hypot(l[0], l[2] + 0.06);
+  }
+  // depth from the painting's viewpoint (self-occlusion: nose, brow, ear)
+  const PW = paint.width, PH = paint.height, depth = new Float32Array(PW * PH).fill(-1e9);
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2];
+    raster(PW, PH, IU[a], IV[a], IU[b], IV[b], IU[c], IV[c], (k, w0, w1, w2) => {
+      const z = IZ[a] * w0 + IZ[b] * w1 + IZ[c] * w2;
+      if (z > depth[k]) depth[k] = z;
+    });
+  }
+  const pix = paint.data;
+  const sample = (u, v) => {
+    // bilinear RGBA
+    const x = Math.min(PW - 1.001, Math.max(0, u - 0.5)), y = Math.min(PH - 1.001, Math.max(0, v - 0.5));
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, o = [0, 0, 0, 0];
+    for (const [di, dj, w] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) {
+      const k = ((i + di) + (j + dj) * PW) * 4;
+      for (let c = 0; c < 4; c++) o[c] += pix[k + c] * w;
+    }
+    return o;
+  };
+  const visible = (u, v, z) => {
+    const k = Math.min(PW - 1, Math.max(0, Math.floor(u))) + Math.min(PH - 1, Math.max(0, Math.floor(v))) * PW;
+    return sstep(0.0035, 0.0012, depth[k] - z);
+  };
+  const weight = (f, u, v, z, m) => sstep(0.3, 0.62, f) * m * (m > 0 ? visible(u, v, z) : 0);
+
+  // painting pixels that are not the face: transparent background and the teal rim light on the far edge
+  const paintOK = (c) => sstep(40, 230, c[3]) * sstep(0.0, -0.12, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1));
+  const LUT = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const x = i / 255; LUT[i] = x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }
+  const s2l = (x) => { x = Math.min(255, Math.max(0, x)) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  const l2s = (x) => 255 * (x <= 0.0031308 ? x * 12.92 : 1.055 * Math.pow(Math.min(1, x), 1 / 2.4) - 0.055);
+  // the painting's colour, warm light colour and the renderer's shading divided out (the renderer lights it again)
+  const albedo = (c, e, ch) => (s2l(c[ch]) / Math.pow(Math.max(e[ch], 0.02), delight)) * gain[ch];
+
+  const SW = canvas.width, SH = canvas.height, T = SW * SH;
+  const g = canvas.getContext('2d');
+  const img = g.getImageData(0, 0, SW, SH), d = img.data, old = d.slice();
+  const tpx = (v) => [UV[v * 2] * SW, (1 - UV[v * 2 + 1]) * SH];
+  // triangles the face texture covers (inside its UV range, no wrap); vertices of uncovered ones keep their colour
+  const nt = I.length / 3, covered = new Uint8Array(nt), outside = new Uint8Array(n);
+  for (let t = 0; t < nt; t++) {
+    const [ua, va] = tpx(I[t * 3]), [ub, vb] = tpx(I[t * 3 + 1]), [uc, vc] = tpx(I[t * 3 + 2]);
+    const ok = Math.max(ua, ub, uc) - Math.min(ua, ub, uc) < SW * 0.05 && Math.min(ua, ub, uc) > SW * 0.02 && Math.max(ua, ub, uc) < SW * 0.98 && Math.min(va, vb, vc) > SH * 0.02 && Math.max(va, vb, vc) < SH * 0.98;
+    covered[t] = ok ? 1 : 0;
+    if (!ok) outside[I[t * 3]] = outside[I[t * 3 + 1]] = outside[I[t * 3 + 2]] = 1;
+  }
+  // tone of the procedural paint matched to the painting where the two meet
+  const sum = [0, 0, 0, 0, 0, 0];
+  for (let v = 0; v < n; v++) {
+    if (outside[v]) continue;
+    const c = sample(IU[v], IV[v]);
+    const w = weight(F[v], IU[v], IV[v], IZ[v], MK[v]) * paintOK(c);
+    if (w < 0.3 || w > 0.95) continue;
+    const [x, y] = tpx(v), k = Math.min(SW - 1, Math.floor(x)) + Math.min(SH - 1, Math.floor(y)) * SW;
+    const e = [LT[v * 3], LT[v * 3 + 1], LT[v * 3 + 2]];
+    for (let ch = 0; ch < 3; ch++) { sum[ch] += albedo(c, e, ch); sum[3 + ch] += LUT[old[k * 4 + ch]] * C[v * 3 + ch]; }
+  }
+  const ratio = [0, 1, 2].map((ch) => (sum[3 + ch] > 0 ? Math.min(1.8, Math.max(0.5, sum[ch] / sum[3 + ch])) : 1));
+  const C0 = Float32Array.from(C, (x, i) => x * ratio[i % 3]);
+  const VC = Float32Array.from(C0, (x, i) => (outside[Math.floor(i / 3)] ? x : 1));
+  // texel pass: outermost surface per texel; procedural paint x colour, the painting over it, divided by the vertex colour
+  const tR = new Float32Array(T).fill(-1);
+  for (let t = 0; t < nt; t++) {
+    if (!covered[t]) continue;
+    const a = I[t * 3], b = I[t * 3 + 1], c = I[t * 3 + 2];
+    const [ua, va] = tpx(a), [ub, vb] = tpx(b), [uc, vc] = tpx(c);
+    raster(SW, SH, ua, va, ub, vb, uc, vc, (k, w0, w1, w2) => {
+      const r = RAD[a] * w0 + RAD[b] * w1 + RAD[c] * w2;
+      if (r < tR[k]) return;
+      tR[k] = r;
+      const u = IU[a] * w0 + IU[b] * w1 + IU[c] * w2, v = IV[a] * w0 + IV[b] * w1 + IV[c] * w2, z = IZ[a] * w0 + IZ[b] * w1 + IZ[c] * w2;
+      let w = weight(F[a] * w0 + F[b] * w1 + F[c] * w2, u, v, z, MK[a] * w0 + MK[b] * w1 + MK[c] * w2), pc = null, lt = null;
+      if (w > 0) { pc = sample(u, v); w *= paintOK(pc); lt = [0, 1, 2].map((ch) => LT[a * 3 + ch] * w0 + LT[b * 3 + ch] * w1 + LT[c * 3 + ch] * w2); }
+      for (let ch = 0; ch < 3; ch++) {
+        let want = (C0[a * 3 + ch] * w0 + C0[b * 3 + ch] * w1 + C0[c * 3 + ch] * w2) * LUT[old[k * 4 + ch]];
+        if (w > 0) want += (albedo(pc, lt, ch) - want) * w;
+        const vcol = VC[a * 3 + ch] * w0 + VC[b * 3 + ch] * w1 + VC[c * 3 + ch] * w2;
+        d[k * 4 + ch] = l2s(want / Math.max(vcol, 1e-3));
+      }
+    });
+  }
+  // grow the baked island a few texels so filtering never reaches the unbaked paint
+  for (let it = 0; it < 4; it++) {
+    const grow = [];
+    for (let y = 1; y < SH - 1; y++)
+      for (let x = 1; x < SW - 1; x++) {
+        const k = x + y * SW;
+        if (tR[k] >= 0) continue;
+        for (const o of [1, -1, SW, -SW]) if (tR[k + o] >= 0) { grow.push([k, k + o]); break; }
+      }
+    for (const [k, j] of grow) { for (let ch = 0; ch < 3; ch++) d[k * 4 + ch] = d[j * 4 + ch]; tR[k] = 0; }
+  }
+  g.putImageData(img, 0, 0);
+  C.set(VC);
+  geo.attributes.color.needsUpdate = true;
+  return { ratio };
+}
+
+// Projects the painting onto vertex colours (the hair): seen from the painting's viewpoint, unoccluded, facing it.
+// geos: geometries to colour; occluders: all geometries for the depth test; pw[i]: optional per-vertex weights.
+export function projectColors(geos, occluders, paint, cam, { toLocal, pw = [], lights = [], hemi = null, delight = 0.5, gain = [1, 1, 1], strength = 1 }) {
+  const R = paintRot(cam.yaw, cam.pitch, cam.roll);
+  const PW = paint.width, PH = paint.height, depth = new Float32Array(PW * PH).fill(-1e9);
+  const project = (geo) => {
+    const P = geo.attributes.position.array, n = P.length / 3, U = new Float32Array(n), V = new Float32Array(n), Z = new Float32Array(n);
+    for (let v = 0; v < n; v++) {
+      const l = toLocal([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
+      U[v] = cam.s * (R[0][0] * l[0] + R[0][1] * l[1] + R[0][2] * l[2]) + cam.tx;
+      V[v] = -cam.s * (R[1][0] * l[0] + R[1][1] * l[1] + R[1][2] * l[2]) + cam.ty;
+      Z[v] = R[2][0] * l[0] + R[2][1] * l[1] + R[2][2] * l[2];
+    }
+    return { U, V, Z };
+  };
+  for (const g of occluders) {
+    const { U, V, Z } = project(g), I = g.index.array;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t], b = I[t + 1], c = I[t + 2];
+      raster(PW, PH, U[a], V[a], U[b], V[b], U[c], V[c], (k, w0, w1, w2) => {
+        const z = Z[a] * w0 + Z[b] * w1 + Z[c] * w2;
+        if (z > depth[k]) depth[k] = z;
+      });
+    }
+  }
+  const LD = lights.map((l) => { const m = Math.hypot(...l.dir); return { d: l.dir.map((v) => v / m), c: l.c }; });
+  const irr = (nn, ch) => {
+    let e = hemi ? hemi.ground[ch] + (hemi.sky[ch] - hemi.ground[ch]) * (0.5 + 0.5 * nn[1]) : 0;
+    for (const l of LD) e += l.c[ch] * Math.max(0, nn[0] * l.d[0] + nn[1] * l.d[1] + nn[2] * l.d[2]);
+    return e;
+  };
+  const s2l = (x) => { x = Math.min(255, Math.max(0, x)) / 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  const pix = paint.data;
+  // average over a few pixels: the painted strands are finer than the locks
+  const sample = (u, v) => {
+    const o = [0, 0, 0, 0];
+    let cnt = 0;
+    for (let dy = -2; dy <= 2; dy += 2)
+      for (let dx = -2; dx <= 2; dx += 2) {
+        const x = Math.min(PW - 1, Math.max(0, Math.round(u + dx))), y = Math.min(PH - 1, Math.max(0, Math.round(v + dy)));
+        const k = (x + y * PW) * 4;
+        for (let c = 0; c < 4; c++) o[c] += pix[k + c];
+        cnt++;
+      }
+    return o.map((x) => x / cnt);
+  };
+  // painted hair, not painted skin: dark, greyish, or the bright golden sunlit locks
+  const hairLike = (c) => {
+    const lum = (c[0] + c[1] + c[2]) / 3, mx = Math.max(c[0], c[1], c[2]), sat = mx > 0 ? (mx - Math.min(c[0], c[1], c[2])) / mx : 0;
+    return Math.max(sstep(100, 70, lum), sstep(0.45, 0.3, sat), sstep(165, 205, lum) * sstep(0.6, 0.67, c[1] / (c[0] + 1)));
+  };
+  geos.forEach((geo, gi) => {
+    const { U, V, Z } = project(geo), N = geo.attributes.normal.array, C = geo.attributes.color.array, n = U.length;
+    for (let v = 0; v < n; v++) {
+      const nn = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
+      const f = R[2][0] * nn[0] + R[2][1] * nn[1] + R[2][2] * nn[2];
+      const k = Math.min(PW - 1, Math.max(0, Math.floor(U[v]))) + Math.min(PH - 1, Math.max(0, Math.floor(V[v]))) * PW;
+      const vis = sstep(0.004, 0.0015, depth[k] - Z[v]);
+      if (vis <= 0) continue;
+      const c = sample(U[v], V[v]);
+      const ok = sstep(60, 230, c[3]) * sstep(0.02, -0.1, (c[2] - c[0]) / (c[0] + c[1] + c[2] + 1)) * hairLike(c);
+      const w = strength * vis * ok * sstep(-0.1, 0.35, f) * (pw[gi] ? pw[gi][v] : 1);
+      if (w <= 0) continue;
+      for (let ch = 0; ch < 3; ch++) {
+        const al = (s2l(c[ch]) / Math.pow(Math.max(irr(nn, ch), 0.02), delight)) * gain[ch];
+        C[v * 3 + ch] += (al - C[v * 3 + ch]) * w;
+      }
+    }
+    geo.attributes.color.needsUpdate = true;
+  });
+}

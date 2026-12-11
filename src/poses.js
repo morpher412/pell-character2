@@ -99,7 +99,7 @@ export const POSES = {
     rot(B.Spine1, 0.05, -0.02, 0.02);
     rot(B.Spine2, 0.04, -0.03, 0.01);
     rot(B.Neck, 0.04, 0.0, 0.0);
-    rot(B.Head, -0.15, 0.04, 0.07);
+    rot(B.Head, -0.12, 0.05, -0.15);
     rot(B.LeftEye, 0, -0.22, 0);
     rot(B.RightEye, 0, -0.22, 0);
     rot(B.LeftShoulder, 0, 0, -0.06);
