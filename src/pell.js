@@ -149,7 +149,7 @@ function softenHairline(g, faceCanvas, scalp) {
     let t = Math.min(1, Math.max(0, sm(-0.014, -0.004, capEdge(l)) + 0.05 * n));
     // Only the first few millimetres of a strand pick up skin colour.
     // Curls passing in front of the brow retain their own pigment.
-    if (scalp && t > 0) t *= 0.82 * sm(0.005, -0.001, scalp([P[i], P[i + 1], P[i + 2]]));
+    if (scalp && t > 0) t *= 0.9 * sm(0.008, -0.001, scalp([P[i], P[i + 1], P[i + 2]]));
     if (t <= 0 || l[2] < -0.036) continue;
     const [u, v] = faceUV(l[0], l[1], l[2]);
     const x = Math.min(W - 1, Math.max(0, Math.round(u * W))), y = Math.min(H - 1, Math.max(0, Math.round((1 - v) * H))), k = (x + y * W) * 4;

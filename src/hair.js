@@ -481,18 +481,18 @@ export function buildHair() {
   for (let j = 0; j < 118; j++) {
     const x = R(-0.034, 0.058), side = x < 0.017 ? -1 : 1;
     const edge = smoothstep(0.011, 0.058, Math.abs(x));
-    const y = 0.073 - 0.017 * edge - 0.003 * Math.exp(-(((x - 0.017) / 0.01) ** 2)) + R(-0.003, 0.004);
+    const y = 0.075 - 0.017 * edge - 0.002 * Math.exp(-(((x - 0.017) / 0.01) ** 2)) + R(-0.003, 0.004);
     const z = surfDist(head, [x, y, 0], [0, 0, 1]);
     const lift = R(0.014, 0.029) - 0.006 * edge;
     const curl = R(0.018, 0.035) * side;
     const pts = new CatmullRomCurve3([
       new Vector3(x, y, z - 0.001),
-      new Vector3(x + 0.13 * curl, y + 0.51 * lift, z + 0.003),
+      new Vector3(x + 0.13 * curl, y + 0.51 * lift, z + 0.002),
       new Vector3(x + 0.52 * curl, y + lift, z + 0.006),
       new Vector3(x + curl, y + 0.92 * lift, z + 0.005),
       new Vector3(x + 1.5 * curl, y + 0.4 * lift, z - 0.012),
     ]).getSpacedPoints(14).map((p) => p.toArray());
-    strand(pts, { w: R(0.00028, 0.00175), h: 0.0002, K: 14, root: 0.68, tip: 0.72, taper: 0.46,
+    strand(pts, { w: R(0.00025, 0.00128), h: 0.0002, K: 14, root: 0.68, tip: 0.72, taper: 0.46,
       col: mix(COL.dark, COL.warm, R(0.03, 0.36)), proj: 0.12 });
   }
   // Loose hair folds behind the ear, in front of the heavier nape.
@@ -502,6 +502,23 @@ export function buildHair() {
     sweep(mirror([[77,26,2],[88,15,-24],[94,-5,-35],[89,-31,-38],[96,-54,-32],[91,-75,-41],[80,-89,-54]]), 16, COL.dark, COL.warm);
     sweep(mirror([[90,22,-33],[99,-2,-43],[102,-29,-44],[97,-53,-54],[106,-64,-67],[113,-54,-74]]), 13, COL.dark, COL.gold);
     sweep(mirror([[86,2,-32],[90,-21,-25],[85,-47,-23],[78,-60,-26],[75,-78,-43]]), 10, COL.deep, COL.warm);
+  }
+  // Let the lower edge of the silver sweep split and turn down at
+  // the sideburn. Each fibre takes a slightly different route to the ear.
+  for (let j = 0; j < 50; j++) {
+    const v = j / 49, bend = R(-0.004, 0.004);
+    const path = new CatmullRomCurve3([
+      [-52,53,60],[-66,40,58],[-78,26,51],[-86,17,38],[-90,13,21],
+      [-92,9,4],[-94,4,-16],
+    ].map(([x,y,z], k) => {
+      const t = k / 6;
+      return new Vector3(x * 0.001 + 0.011 * v * t + bend * Math.sin(5 * t),
+        y * 0.001 + (0.012 - 0.028 * v) * Math.sin(2.2 * t) + bend,
+        z * 0.001 + 0.026 * v * t + bend);
+    })).getSpacedPoints(18).map((p) => p.toArray());
+    const tint = mix(COL.dark, COL.grey, R(0.01, 0.56));
+    strand(path, { w: R(0.00035, 0.0025), h: 0.0003, K: 17, col: tint, root: 0.62, tip: 0.82,
+      from: R(0, 0.24), to: R(0.64, 1), proj: 0.22, taper: 0.28 });
   }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
