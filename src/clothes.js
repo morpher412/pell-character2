@@ -434,8 +434,8 @@ function scarf() {
   };
   // (three distinct rolls: their fronts hang to different depths, so the layers cross at the front)
   const r1 = roll([0, 1.488, -0.01], -0.12, 0.109, 0.138, 0.02, 1.0, 0.09, 0.12);
-  const r2 = roll([0, 1.52, -0.012], -0.085, 0.099, 0.127, 0.02, 2.6, 0.078, -0.1);
-  const r3 = roll([0, 1.545, -0.016], -0.04, 0.086, 0.11, 0.019, 4.1, 0.055, 0.05);
+  const r2 = roll([0, 1.52, -0.012], -0.085, 0.096, 0.123, 0.021, 2.6, 0.078, -0.1);
+  const r3 = roll([0, 1.54, -0.02], -0.04, 0.079, 0.102, 0.018, 4.1, 0.058, 0.075);
   // where the ends come out of the wraps: a loose, flattened gathered bunch at the front on his left
   const bunch = ellipsoid([0.04, 1.425, 0.122], [0.032, 0.026, 0.016]);
   const wrapF = (p) => smin(smin(smin(r1(p), r2(p), 0.004), r3(p), 0.004), bunch(p), 0.01) - 0.0025 * fbm(p[0] * 70, p[1] * 70, p[2] * 70, 2);

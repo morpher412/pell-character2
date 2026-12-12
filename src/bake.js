@@ -26,7 +26,7 @@ function raster(W, H, ax, ay, bx, by, cx, cy, cb) {
 
 // geo: finalized head geometry (world positions, normals, uv, color); canvas: the painted face texture (multiplier);
 // paint: ImageData of the bust; toLocal: world -> head-local; mask(local) -> 0..1 extra fade (e.g. below the beard)
-export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, paintMask = () => 1, fillW = () => 0, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
+export function bakeBust(geo, canvas, paint, cam, { toLocal, tint = () => [1, 1, 1], mask = () => 1, paintMask = () => 1, fillW = () => 0, lights = [], hemi = null, delight = 1, gain = [1, 1, 1] }) {
   const R = paintRot(cam.yaw, cam.pitch, cam.roll);
   const P = geo.attributes.position.array, N = geo.attributes.normal.array, UV = geo.attributes.uv.array, C = geo.attributes.color.array;
   const I = geo.index.array, n = P.length / 3;
@@ -41,13 +41,14 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
   const IU = new Float32Array(n), IV = new Float32Array(n), IZ = new Float32Array(n), F = new Float32Array(n), LT = new Float32Array(n * 3), MK = new Float32Array(n), RAD = new Float32Array(n);
   // A second projection from the opposite side supplies missing cheek
   // detail. Keep its lighting in the source frame when deriving albedo.
-  const opposite = new Float32Array(n * 6);
+  const opposite = new Float32Array(n * 6), tones = new Float32Array(n * 3);
   for (let v = 0; v < n; v++) {
     const l = toLocal([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
     const q = R.map((r) => r[0] * l[0] + r[1] * l[1] + r[2] * l[2]);
     IU[v] = cam.s * q[0] + cam.tx; IV[v] = -cam.s * q[1] + cam.ty; IZ[v] = q[2];
     const nn = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
     F[v] = R[2][0] * nn[0] + R[2][1] * nn[1] + R[2][2] * nn[2];
+    tones.set(tint(l), v * 3);
     opposite.set([l[0], l[1], l[2], ...irr([-nn[0], nn[1], nn[2]])], 6 * v);
     LT.set(irr(nn), v * 3);
     MK[v] = mask(l);
@@ -172,7 +173,8 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
           want += (source - want) * blend;
         }
         const vcol = VC[a * 3 + ch] * w0 + VC[b * 3 + ch] * w1 + VC[c * 3 + ch] * w2;
-        d[k * 4 + ch] = l2s(want / Math.max(vcol, 1e-3));
+        const tone = tones[a * 3 + ch] * w0 + tones[b * 3 + ch] * w1 + tones[c * 3 + ch] * w2;
+        d[k * 4 + ch] = l2s((want * tone) / Math.max(vcol, 1e-3));
       }
     });
   }

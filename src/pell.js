@@ -200,31 +200,22 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
         paintMask: (u, v) => sm(farEdge(v) + 30, farEdge(v) - 12, u) * skin(u, v),
         fillW: (u, v) => 1 - core(u, v),
         mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)) * (1 - earMask(l)),
+        // Bake the far cheek and ear tones into the map so packed vertex
+        // colours remain in range. The ear has its own local projection.
+        tint: (l) => {
+          const coverage = earMask(l);
+          const side = sm(0.028, 0.067, l[0]) * sm(0.055, 0.017, l[1]) * sm(-0.11, -0.058, l[1]);
+          const lift = side * (1 + coverage * 0.86);
+          const tone = [1 + 0.56 * lift, 1 + 0.68 * lift, 1 + 0.75 * lift];
+          if (!coverage) return tone;
+          const [u, v] = earLocal(l);
+          const x = Math.round((541 + 1380 * u - 230 * v) * paint.width / 1254);
+          const y = Math.round((275 - 1220 * v) * paint.width / 1254);
+          const value = paint.data[(y * paint.width + x) * 4] / 163;
+          const k = 1 + coverage * (Math.max(0.32, Math.min(1.42, value * value)) - 1);
+          return tone.map((c) => c * k);
+        },
       }).ratio;
-      // Ears lie outside the projected face. Sample the painted auricle in
-      // its own plane, retaining the sculpted rim and the shadow in the bowl.
-      for (let i = 0; i < geo.attributes.position.count; i++) {
-        const l = toLocal(geo.attributes.position.array.subarray(i * 3, i * 3 + 3));
-        // Lift the shadow-side halftones where the projected cheek fades
-        // into procedural skin. Leave the eyes and the central features alone.
-        const side = sm(0.024, 0.071, l[0]) * sm(0.052, 0.012, l[1]) * sm(-0.102, -0.059, l[1]);
-        const coverage = earMask(l);
-        if (side > 0) {
-          const lift = side * (1 + coverage * 0.62);
-          const colors = geo.attributes.color.array;
-          colors[3 * i] *= 1 + 0.56 * lift;
-          colors[3 * i + 1] *= 1 + 0.68 * lift;
-          colors[3 * i + 2] *= 1 + 0.75 * lift;
-        }
-        if (!coverage) continue;
-        const [u, v] = earLocal(l);
-        const x = Math.round((541 + 1380 * u - 230 * v) * paint.width / 1254);
-        const y = Math.round((275 - 1220 * v) * paint.width / 1254);
-        const j = (y * paint.width + x) * 4;
-        const value = paint.data[j] / 163;
-        const k = 1 + coverage * (Math.max(0.32, Math.min(1.42, value * value)) - 1);
-        for (let ch = 0; ch < 3; ch++) geo.attributes.color.array[3 * i + ch] *= k;
-      }
       M.Face.map.needsUpdate = true;
     },
     opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
