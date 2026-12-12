@@ -476,6 +476,25 @@ export function buildHair() {
         col: mix(brown, COL.silver, side < 0 ? R(0.01, 0.41) : R(0.04, 0.28)), tip: 1.08 });
     }
   }
+  // Arch over the forehead from the skin up to the part, then bend
+  // outward into the two main waves. Stagger the roots along the brow.
+  for (let j = 0; j < 118; j++) {
+    const x = R(-0.034, 0.058), side = x < 0.017 ? -1 : 1;
+    const edge = smoothstep(0.011, 0.058, Math.abs(x));
+    const y = 0.071 - 0.018 * edge - 0.004 * Math.exp(-(((x - 0.017) / 0.01) ** 2)) + R(-0.003, 0.004);
+    const z = surfDist(head, [x, y, 0], [0, 0, 1]);
+    const lift = R(0.016, 0.031) - 0.006 * edge;
+    const curl = R(0.018, 0.035) * side;
+    const pts = new CatmullRomCurve3([
+      new Vector3(x, y, z - 0.001),
+      new Vector3(x + 0.13 * curl, y + 0.51 * lift, z + 0.006),
+      new Vector3(x + 0.52 * curl, y + lift, z + 0.01),
+      new Vector3(x + curl, y + 0.92 * lift, z + 0.005),
+      new Vector3(x + 1.5 * curl, y + 0.4 * lift, z - 0.012),
+    ]).getSpacedPoints(14).map((p) => p.toArray());
+    strand(pts, { w: R(0.0006, 0.0036), h: 0.0003, K: 14, root: 1.2, tip: 0.72, taper: 0.46,
+      col: mix(COL.dark, COL.warm, R(0.04, 0.58)), proj: 0.12 });
+  }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
