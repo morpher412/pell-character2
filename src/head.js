@@ -103,8 +103,8 @@ function tilted(c, r, a) {
 // ear-local coordinates: u forward and v up in the ear's plane (its long axis leaning back), w out of it (the plane
 // turned so its back edge stands off the head)
 // (EAR_K: the whole ear's size)
-const EAR_C = [0.081, -0.018, -0.02], EAR_LEAN = 0.25, EAR_FLARE = 0.35, EAR_K = 0.88;
-function earLocal(p) {
+const EAR_C = [0.079, -0.017, -0.02], EAR_LEAN = 0.25, EAR_FLARE = 0.47, EAR_K = 0.765;
+export function earLocal(p) {
   const s = p[0] < 0 ? -1 : 1, ex = (p[0] - s * EAR_C[0]) * s, ey = p[1] - EAR_C[1], ez = p[2] - EAR_C[2];
   const v = ey * Math.cos(EAR_LEAN) - ez * Math.sin(EAR_LEAN), u0 = ey * Math.sin(EAR_LEAN) + ez * Math.cos(EAR_LEAN);
   const w = ex * Math.cos(EAR_FLARE) + u0 * Math.sin(EAR_FLARE), u = u0 * Math.cos(EAR_FLARE) - ex * Math.sin(EAR_FLARE);
@@ -251,8 +251,8 @@ export function headColor(p) {
   {
     const [hollow, rim, behind] = earShade(p);
     // (as painted: warm and a little shaded overall, redder on the thin rim, dark in the hollows)
-    c = mix(c, scale3(C.skinRed, 0.46), earMask(p) * 0.8);
-    c = mix(c, C.skinRed, rim * 0.35);
+    c = mix(c, scale3(C.skinRed, 0.33), earMask(p) * 0.9);
+    c = mix(c, C.skinRed, rim * 0.18);
     c = mix(c, scale3(C.skinDark, 0.6), hollow * 0.7 + behind * 0.3);
   }
   if (z > 0.03) {

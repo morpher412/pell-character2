@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { finalize, mirrorMesh } from './geo.js';
 import { buildSkeleton, applyWeights, chainWeights, single } from './rig.js';
 import { buildHair, capEdge } from './hair.js';
-import { buildHead, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, faceUV, earMask, BUST_CAM, HC, HS, HAIR_CC } from './head.js';
+import { buildHead, buildEye, buildLids, lidColor, HEAD_COLORS, paintFaceTexture, faceUV, earMask, earLocal, BUST_CAM, HC, HS, HAIR_CC } from './head.js';
 import { noise3 } from './sdf.js';
 import { bakeBust, projectColors } from './bake.js';
 import { buildHand } from './hands.js';
@@ -201,6 +201,20 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
         fillW: (u, v) => 1 - core(u, v),
         mask: (l) => sm(-0.122, -0.104, l[1]) * sm(-0.1, -0.08, l[1] + 0.25 * Math.min(0, l[2] - 0.05)) * (1 - earMask(l)),
       }).ratio;
+      // Ears lie outside the projected face. Sample the painted auricle in
+      // its own plane, retaining the sculpted rim and the shadow in the bowl.
+      for (let i = 0; i < geo.attributes.position.count; i++) {
+        const l = toLocal(geo.attributes.position.array.subarray(i * 3, i * 3 + 3));
+        const coverage = earMask(l);
+        if (!coverage) continue;
+        const [u, v] = earLocal(l);
+        const x = Math.round((541 + 1380 * u - 230 * v) * paint.width / 1254);
+        const y = Math.round((275 - 1220 * v) * paint.width / 1254);
+        const j = (y * paint.width + x) * 4;
+        const value = paint.data[j] / 163;
+        const k = 1 + coverage * (Math.max(0.32, Math.min(1.42, value * value)) - 1);
+        for (let ch = 0; ch < 3; ch++) geo.attributes.color.array[3 * i + ch] *= k;
+      }
       M.Face.map.needsUpdate = true;
     },
     opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
