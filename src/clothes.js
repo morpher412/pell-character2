@@ -199,18 +199,18 @@ function shirtAndKnit() {
     const [x, z] = se(r.a, r.b, th, 2.2);
     const w = 0.005 * Math.sin(th * 7 + y * 20) * smoothstep(1.0, 0.86, y);
     const tuck = smoothstep(1.0, 0.89, y) * smoothstep(0.6, 1, Math.cos(th));
-    return [x * (1 + w * 4), y + 0.017 * tuck * Math.sin(th * 4), z + 0.004 + w + tuck * (0.037 + 0.007 * Math.cos(th * 13))];
+    return [x * (1 + w * 4), y + 0.017 * tuck * Math.sin(th * 4), z + 0.004 + w + tuck * (0.031 + 0.005 * Math.cos(th * 13))];
   }, { closedU: true }, axisInside);
-  parts.push({ name: 'shirt', raw: shirt, mat: 'Shirt', color: [0.8, 0.78, 0.74], weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.08, uvScale: 5 } });
+  parts.push({ name: 'shirt', raw: shirt, mat: 'Shirt', color: [0.42, 0.4, 0.39], weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.08, uvScale: 5 } });
   // a longer, worn linen undershirt below it: its hem ragged and uneven, in layers over the trousers' waist
   const under = ogrid(44, 6, (u, v) => {
     const th = u * Math.PI * 2;
-    let y = lerp(0.793, 0.93, v);
+    let y = lerp(0.793, 0.899, v);
     if (v === 0) y += 0.022 * Math.abs(Math.sin(th * 2.5 + 0.7)) + 0.012 * fbm(th * 3, 1.3, 0.2, 2) + 0.01 * (Math.sin(th * 11) > 0.6 ? 1 : 0) + 0.012 * smoothstep(0.5, 1, Math.cos(th));
     const r = lerpRing(shirtRings, Math.max(0.86, y));
     const [x, z] = se(r.a * 1.035, r.b * 1.04, th, 2.2);
     const drape = smoothstep(0.45, 1, Math.cos(th));
-    return [x, y + drape * 0.017 * Math.sin(th * 5 + 1), z + 0.004 + drape * (0.02 + 0.006 * Math.sin(th * 11 + y * 30))];
+    return [x, y + drape * 0.017 * Math.sin(th * 5 + 1), z + 0.004 + drape * (0.011 - 0.017 * v + 0.003 * Math.sin(th * 11 + y * 30))];
   }, { closedU: true, thickness: 0.003 }, axisInside);
   parts.push({ name: 'undershirt', raw: under, mat: 'Trousers', colorFn: (p, n) => mix(srgb('#544A40'), srgb('#776A5A'), clamp(n[1], 0, 1) * 0.5 + 0.25 * smoothstep(0.88, 0.84, p[1])), weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.12, uvScale: 5 } });
   const collar = ogrid(28, 3, (u, v) => {

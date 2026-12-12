@@ -564,11 +564,11 @@ export function paintFaceTexture(THREE) {
   // Broken strokes along the cords of the neck and their shadow under the jaw.
   for (let i = 0; i < 1100; i++) {
     const x = (rnd() - 0.5) * 0.102, y = -0.098 - rnd() * 0.081;
-    const length = 0.002 + rnd() * 0.014;
+    const length = 0.002 + rnd() * 0.007;
     const cord = Math.abs(x) - (y + 0.185) * 0.49;
     const lit = cord > 0 && cord < 0.008 || rnd() < 0.4;
-    line([[x, y], [x - Math.sign(x) * length * 0.48, y - length]],
-      0.18 + rnd() * 0.95, lit ? '#ffe0bb' : '#532b1b', 0.08 + rnd() * 0.23);
+    line([[x, y], [x - Math.sign(x) * length * (0.25 + rnd() * 0.4), y - length]],
+      0.21 + rnd() * 1.2, lit ? '#ffe0bb' : '#774634', 0.025 + rnd() * 0.078);
   }
   // plain border: clamped UVs at the back of the head sample this edge
   g.globalAlpha = 1; g.strokeStyle = 'rgb(222,222,222)'; g.lineWidth = 48; g.strokeRect(0, 0, S, S);
