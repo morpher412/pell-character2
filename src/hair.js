@@ -402,12 +402,11 @@ export function buildHair() {
     wave(turn([[78,10,-15],[90,0,-43],[100,-17,-58],[96,-43,-81],[77,-78,-94]]),
          turn([[80,47,-22],[100,32,-41],[110,14,-63],[104,-11,-94],[82,-58,-116]]), COL.warm);
   }
-  // Separate silver locks curl up through the dark roots and part at their ends.
-  const silverStart = P.length;
-  sweep([[-45,44,55],[-62,33,62],[-82,31,53],[-101,44,31],[-107,52,8],[-113,49,-23]], 8, COL.silver, srgb('#dac9af'));
-  sweep([[-55,29,31],[-73,22,49],[-90,23,39],[-102,37,19],[-113,39,-13]], 6, COL.grey, srgb('#ae9d90'));
-  sweep([[-50,44,48],[-75,44,64],[-90,40,54],[-104,48,26],[-110,64,13]], 5, COL.grey, srgb('#c3afa0'));
-  const silverEnd = P.length;
+  // Vary the silver through the temple fan. Its fibres split below the
+  // forelock, some turning out over the ear and some down into the sideburn.
+  sweep([[-44,54,62],[-59,42,63],[-75,37,58],[-97,49,39],[-109,60,12],[-116,49,-24]], 8, COL.mid, COL.grey);
+  sweep([[-58,33,38],[-70,24,42],[-87,21,31],[-105,33,12],[-109,43,-16]], 5, COL.dark, COL.silver);
+  sweep([[-37,66,71],[-56,51,73],[-80,53,65],[-93,61,40],[-107,56,13]], 6, COL.dark, COL.blond);
   // Loose outer curls turn across the comb lines and lift off the crest.
   sweep([[5,95,78],[-5,127,91],[-34,134,89],[-62,105,78],[-85,100,64],[-108,115,30]], 15, COL.mid, COL.blond);
   sweep([[-16,127,73],[-42,136,68],[-74,126,50],[-104,100,23],[-120,106,13]], 12, COL.dark, COL.gold);
@@ -473,18 +472,19 @@ export function buildHair() {
   {
     const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], LM = lum(COL.mid);
     for (let v = 0; v < P.length / 3; v++) {
-      if (v * 3 >= silverStart && v * 3 < silverEnd) continue;
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
-      const keep = Math.max(
-        smoothstep(-0.035, -0.05, x) * smoothstep(-0.005, 0.01, y) * smoothstep(0.062, 0.039, y) * smoothstep(0.025, 0.005, Math.abs(y - 0.024 - 0.018 * Math.cos(z * 50))) * smoothstep(-0.075, -0.05, z),
-        0.6 * smoothstep(0.055, 0.07, Math.abs(x)) * smoothstep(0.04, 0.015, y),
-      );
+      const temple = smoothstep(-0.032, -0.062, x) * smoothstep(-0.071, -0.008, z);
+      const height = 0.029 + 0.021 * smoothstep(0.035, 0.075, z) + 0.012 * Math.sin(75 * z + x * 42);
+      const keep = Math.max(temple * smoothstep(0.057, 0.004, Math.abs(y - height)),
+        0.48 * smoothstep(0.055, 0.07, Math.abs(x)) * smoothstep(0.04, 0.015, y));
       const c = [CO[v * 3], CO[v * 3 + 1], CO[v * 3 + 2]], mx = Math.max(...c), sat = mx > 0 ? (mx - Math.min(...c)) / mx : 0;
       // (saturation of the linear colours: the mane's browns are above 0.6, the greys below 0.45)
       const t = (1 - keep) * smoothstep(0.62, 0.45, sat);
-      if (t <= 0) continue;
-      const b = scl(COL.mid, lum(c) / LM);
-      for (let a = 0; a < 3; a++) CO[v * 3 + a] += (b[a] - c[a]) * t;
+      const b = mix(c, scl(COL.mid, lum(c) / LM), t);
+      const silver = scl(COL.silver, 0.48 + 0.52 * lum(c) / LM);
+      const variation = 0.7 + 0.3 * Math.sin(UV[v * 2 + 1] * 13);
+      const amount = keep * temple * variation * smoothstep(0.095, 0.063, y);
+      for (let a = 0; a < 3; a++) CO[v * 3 + a] = lerp(b[a], silver[a], amount);
     }
   }
 
