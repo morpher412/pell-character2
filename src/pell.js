@@ -136,7 +136,7 @@ function relightHair(g, mass = 0.65) {
 const toLocal = (p) => [(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS];
 // the hair cap's edge takes on the colour of the face under it (from the baked face texture), fading over half a
 // centimetre with a little irregularity, so skin and hair meet softly instead of along the cap's outline
-function softenCapEdge(g, faceCanvas) {
+function softenHairline(g, faceCanvas, scalp) {
   const W = faceCanvas.width, H = faceCanvas.height, px = faceCanvas.getContext('2d').getImageData(0, 0, W, H).data;
   const s2l = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -144,8 +144,12 @@ function softenCapEdge(g, faceCanvas) {
   const MAP = 0.78; // the strand map's mean in the cap's band (linear)
   for (let i = 0; i < P.length; i += 3) {
     const l = toLocal([P[i], P[i + 1], P[i + 2]]);
+    if (scalp && (l[2] < 0.042 || l[1] > 0.091 || l[1] < 0.036)) continue;
     const n = noise3(l[0] * 160, l[1] * 160, l[2] * 40);
-    const t = Math.min(1, Math.max(0, sm(-0.01, -0.006, capEdge(l)) + 0.05 * n));
+    let t = Math.min(1, Math.max(0, sm(-0.014, -0.004, capEdge(l)) + 0.05 * n));
+    // Only the first few millimetres of a strand pick up skin colour.
+    // Curls passing in front of the brow retain their own pigment.
+    if (scalp && t > 0) t *= 0.82 * sm(0.005, -0.001, scalp([P[i], P[i + 1], P[i + 2]]));
     if (t <= 0 || l[2] < -0.036) continue;
     const [u, v] = faceUV(l[0], l[1], l[2]);
     const x = Math.min(W - 1, Math.max(0, Math.round(u * W))), y = Math.min(H - 1, Math.max(0, Math.round((1 - v) * H))), k = (x + y * W) * 4;
@@ -239,7 +243,7 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
     },
     opts: { jitter: 0.04, facetSize: 0.012, sdf: head.sdf, uvFn: head.uvFn, indexed: true } });
   const hair = buildHair();
-  addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { relightHair(g, 0); if (paint) softenCapEdge(g, M.Face.map.image); capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
+  addPart({ name: 'hairCap', raw: hair.cap, mat: 'Hair', weights: single('Head'), post: (g) => { relightHair(g, 0); if (paint) softenHairline(g, M.Face.map.image); capGeo = g; }, opts: { jitter: 0.05, facetSize: 0.01, indexed: true } });
   addPart({
     name: 'hair', raw: hair.locks, mat: 'Hair', weights: single('Head'),
     post: (g) => {
@@ -251,6 +255,7 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
         // (the painted hair ends at his jaw: below it the bust shows the coat and hood; and never the painted skin,
         // which the locks' roots at the hairline would take on)
         paintMask: (u, v) => (1 - Math.min(1, Math.max(0, (v - 365) / 30))) * (1 - skin(u, v)) });
+      softenHairline(g, M.Face.map.image, head.sdf);
     },
     opts: { jitter: 0.05, hueJitter: 0, facetSize: 0.012, indexed: true },
   });
