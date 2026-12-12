@@ -431,14 +431,14 @@ export function buildHair() {
   for (let i = 0; i < 260; i++) {
     const az = R(-1.18, 1.18), side = az < 0.1 ? -1 : 1;
     const dir = [Math.sin(az), 0, Math.cos(az)];
-    const y = 0.067 - 0.054 * smoothstep(0.22, 1.24, Math.abs(az)) + R(-0.008, 0.009);
+    const y = 0.075 - 0.049 * smoothstep(0.19, 1.27, Math.abs(az)) + R(-0.004, 0.004);
     const p = add([0, y, CC[2]], scl(dir, surfDist(head, [0, y, CC[2]], dir)));
     const d = norm(sub(p, CC)), lift = Math.hypot(...sub(p, CC)) - surfR(d);
     const path = trace(d, [0.5 * side, R(0.38, 1), -0.85], { L: R(0.018, 0.04), yEnd: -0.05, grav: 0,
       lift: (u) => lerp(lift, 0.01, smoothstep(0, 0.85, u)) }, 8);
     if (!path) continue;
-    strand(path.pts, { w: R(0.00024, 0.00092), h: 0.0001, K: 7, col: mix(COL.dark, COL.mid, rnd()),
-      root: 1.2, span: 0.28, taper: 0.52, proj: 0 });
+    strand(path.pts, { w: R(0.00014, 0.0005), h: 0.0001, K: 7, col: mix(COL.mid, COL.warm, rnd()),
+      root: 2.3, span: 0.28, taper: 0.52, proj: 0 });
   }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.

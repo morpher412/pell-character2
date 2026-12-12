@@ -115,7 +115,14 @@ function relightHair(g, mass = 0.65) {
     const E = [0, 1, 2].map((ch) => irr([N[i], N[i + 1], N[i + 2]], ch)), lum = E[0] + E[1] + E[2], f = Math.max(1, (0.25 * (Eup[0] + Eup[1] + Eup[2])) / Math.max(lum, 1e-4));
     // (where the paintings' light falls, the hair turns golden, not pale)
     const gold = sm(0.9, 1.7, t), warm = [1, 1 - 0.1 * gold, 1 - 0.3 * gold].map((x) => x * (mass > 0 ? 0.88 : 1));
-    for (let ch = 0; ch < 3; ch++) C[i + ch] *= (GAIN[ch] * t * warm[ch]) / Math.max(E[ch] * f, 1e-3);
+    // Cool reflected light catches the tips on the far side of the part.
+    // Modulate by the strand colour so the gaps between waves stay dark.
+    const far = sm(0.02, 0.092, l[0]) * sm(-0.055, 0.046, l[1]) * sm(-0.11, -0.02, l[2]);
+    const bounce = [0.29, 0.57, 0.88];
+    for (let ch = 0; ch < 3; ch++) {
+      const light = t * warm[ch] + far * bounce[ch] * mass;
+      C[i + ch] *= (GAIN[ch] * light) / Math.max(E[ch] * f, 1e-3);
+    }
   }
 }
 const toLocal = (p) => [(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS];
