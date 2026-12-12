@@ -317,7 +317,7 @@ function coat() {
   for (const side of [-1, 1]) {
     const collarTip = ogrid(10, 12, (u, v) => {
       const edge = mix([0.087, 1.435, 0.182], [0.19, 1.446, 0.15], u);
-      const neck = mix([0.085, 1.52, 0.069], [0.127, 1.556, 0.008], u);
+      const neck = mix([0.085, 1.542, 0.077], [0.127, 1.577, 0.019], u);
       const [x, y, z] = mix(edge, neck, v);
       return [side * x, y, z + 0.023 * Math.sin(v * Math.PI) + 0.006 * Math.sin(u * Math.PI)];
     }, { thickness: 0.007 }, axisInside);
@@ -329,7 +329,7 @@ function coat() {
     const front = smoothstep(0.3, 0.8, Math.cos(th));
     const r = lerp(0.1, 0.136, v) + 0.005 * Math.sin(u * 20);
     // standing up round the neck to just under the beard, its front ends still showing beside the scarf
-    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.585, v) - 0.025 * v * front, -0.024 + Math.cos(th) * r];
+    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.602, v) - 0.018 * v * front, -0.024 + Math.cos(th) * r];
   }, { thickness: 0.008 }, () => [0, 1.54, -0.02]);
   parts.push({ name: 'coatCollar', raw: collar, mat: 'Coat', colorFn: coatColor, weights: neckChain, opts: COAT_TRIM });
 
@@ -433,13 +433,13 @@ function scarf() {
     return Math.hypot((ell - 1) * Math.min(Rx, Rz), y * (1.25 - 0.25 * front)) - rr;
   };
   // (three distinct rolls: their fronts hang to different depths, so the layers cross at the front)
-  const r1 = roll([0, 1.471, -0.01], -0.12, 0.109, 0.138, 0.019, 1.0, 0.09, 0.12);
-  const r2 = roll([0, 1.495, -0.012], -0.085, 0.099, 0.127, 0.018, 2.6, 0.078, -0.1);
-  const r3 = roll([0, 1.511, -0.016], -0.04, 0.082, 0.116, 0.016, 4.1, 0.06, 0.05);
+  const r1 = roll([0, 1.488, -0.01], -0.12, 0.109, 0.138, 0.02, 1.0, 0.09, 0.12);
+  const r2 = roll([0, 1.52, -0.012], -0.085, 0.099, 0.127, 0.02, 2.6, 0.078, -0.1);
+  const r3 = roll([0, 1.545, -0.016], -0.04, 0.086, 0.11, 0.019, 4.1, 0.055, 0.05);
   // where the ends come out of the wraps: a loose, flattened gathered bunch at the front on his left
   const bunch = ellipsoid([0.04, 1.425, 0.122], [0.032, 0.026, 0.016]);
   const wrapF = (p) => smin(smin(smin(r1(p), r2(p), 0.004), r3(p), 0.004), bunch(p), 0.01) - 0.0025 * fbm(p[0] * 70, p[1] * 70, p[2] * 70, 2);
-  const wrapRaw = sdfMesh(wrapF, [-0.16, 1.28, -0.18], [0.16, 1.56, 0.23], 0.0038, { targetTris: 9000, maxError: 0.002 });
+  const wrapRaw = sdfMesh(wrapF, [-0.16, 1.28, -0.18], [0.16, 1.59, 0.23], 0.0038, { targetTris: 9000, maxError: 0.002 });
   const crease = (p) => smoothstep(0.006, 0.0, Math.min(Math.abs(r1(p) - r2(p)), Math.abs(r2(p) - r3(p)))); // dark between the rolls
   parts.push({ name: 'scarf', raw: wrapRaw, mat: 'Knit', colorFn: (p, n) => {
     let c = mix(SC.rust, SC.rustDark, smoothstep(-0.3, 0.7, noise3(p[0] * 60, p[1] * 60, p[2] * 60)) * 0.45);

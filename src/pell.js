@@ -131,7 +131,7 @@ function softenCapEdge(g, faceCanvas) {
     const l = toLocal([P[i], P[i + 1], P[i + 2]]);
     const n = noise3(l[0] * 160, l[1] * 160, l[2] * 40);
     const t = Math.min(1, Math.max(0, sm(-0.01, -0.006, capEdge(l)) + 0.05 * n));
-    if (t <= 0) continue;
+    if (t <= 0 || l[2] < -0.036) continue;
     const [u, v] = faceUV(l[0], l[1], l[2]);
     const x = Math.min(W - 1, Math.max(0, Math.round(u * W))), y = Math.min(H - 1, Math.max(0, Math.round((1 - v) * H))), k = (x + y * W) * 4;
     for (let ch = 0; ch < 3; ch++) C[i + ch] += (s2l(px[k + ch]) / MAP - C[i + ch]) * t;
@@ -205,7 +205,17 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
       // its own plane, retaining the sculpted rim and the shadow in the bowl.
       for (let i = 0; i < geo.attributes.position.count; i++) {
         const l = toLocal(geo.attributes.position.array.subarray(i * 3, i * 3 + 3));
+        // Lift the shadow-side halftones where the projected cheek fades
+        // into procedural skin. Leave the eyes and the central features alone.
+        const side = sm(0.024, 0.071, l[0]) * sm(0.052, 0.012, l[1]) * sm(-0.102, -0.059, l[1]);
         const coverage = earMask(l);
+        if (side > 0) {
+          const lift = side * (1 + coverage * 0.62);
+          const colors = geo.attributes.color.array;
+          colors[3 * i] *= 1 + 0.56 * lift;
+          colors[3 * i + 1] *= 1 + 0.68 * lift;
+          colors[3 * i + 2] *= 1 + 0.75 * lift;
+        }
         if (!coverage) continue;
         const [u, v] = earLocal(l);
         const x = Math.round((541 + 1380 * u - 230 * v) * paint.width / 1254);

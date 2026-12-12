@@ -132,7 +132,9 @@ function earSDF(p) {
   d = smin(d, earArc(u - 0.001, v - 0.003, w, 0.55, 0.0012, 0.0018, 0.4, 3.9), 0.0015); // antihelix
   d = smin(d, ellipsoid([0.0115, -0.006, 0.0015], [0.003, 0.004, 0.0028])([u, v, w]), 0.0015); // tragus
   d = smin(d, ellipsoid([-0.001, -0.025, 0.0], [0.0062, 0.0075, 0.0036])([u, v, w]), 0.003); // lobe
-  return d * EAR_K;
+  // Attach the front of the pinna to the side of the head beneath the tragus.
+  const root = ellipsoid([0.006, -0.002, -0.009], [0.011, 0.022, 0.009])([u, v, w]);
+  return smin(d, root, 0.003) * EAR_K;
 }
 // 0..1 on the ear (it keeps its own paint: the bust's projection does not reach it)
 export function earMask(p) {
@@ -172,8 +174,8 @@ export function headSDF({ simpleEar = false } = {}) {
   const upperLip = ellipsoid([0, -0.0485, 0.0895], [0.022, 0.0055, 0.0062]);
   const lowerLip = ellipsoid([0, -0.0568, 0.0855], [0.019, 0.0048, 0.006]);
   const smileCheek = ellipsoid([-0.041, -0.016, 0.066], [0.017, 0.013, 0.013]);
-  const neck = roundCone([0, -0.045, -0.032], [0, -0.215, -0.022], 0.05, 0.057);
-  const adam = ellipsoid([0, -0.128, 0.025], [0.011, 0.015, 0.011]);
+  const neck = roundCone([0, -0.045, -0.032], [0, -0.215, -0.022], simpleEar ? 0.05 : 0.055, simpleEar ? 0.057 : 0.072);
+  const adam = ellipsoid([0, -0.128, simpleEar ? 0.025 : 0.033], [0.011, 0.015, 0.011]);
 
   const base = union(0.03, cranium, occiput, forehead, faceBlock);
   const jaw = union(0.014, jawLine(1), jawLine(-1), chin);
