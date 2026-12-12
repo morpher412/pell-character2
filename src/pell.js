@@ -270,7 +270,7 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
   }
   // ---- hands ----
   const hand = buildHand();
-  addPart({ name: 'hands', raw: hand.raw, mat: 'Skin', colorFn: hand.color, weights: hand.weights, mirror: true, opts: { jitter: 0.1, facetSize: 0.012, uvScale: 6, sdf: hand.sdf, indexed: true } });
+  addPart({ name: 'hands', raw: hand.raw, mat: 'Skin', colorFn: hand.color, weights: hand.weights, mirror: true, opts: { jitter: 0.1, facetSize: 0.012, uvFn: hand.uv, sdf: hand.sdf, indexed: true } });
 
   // ---- clothes & gear ----
   if (withClothes) for (const p of buildClothes()) addPart(p);

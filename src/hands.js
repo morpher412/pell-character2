@@ -29,9 +29,12 @@ export function buildHand() {
       // gentle natural curl downward for the rest pose
       const dd = [dir[0], dir[1] - 0.05 * i, dir[2]];
       const q = [p[0] + dd[0] * d.len[i], p[1] + dd[1] * d.len[i], p[2] + dd[2] * d.len[i]];
-      const seg = roundCone(p, q, d.r[i], i < 2 ? d.r[i + 1] : d.r[i] * 0.94);
-      fingerSegs.push(seg);
-      if (i < 2) fingerSegs.push(ellipsoid(q, [0.007, d.r[i + 1] + 0.001, d.r[i + 1] + 0.0003]));
+      const seg = roundCone(p, q, d.r[i], i < 2 ? d.r[i + 1] : d.r[i] * 0.98);
+      // Add fullness on the palm and knuckle sides without bridging
+      // neighbouring fingers across the narrow web.
+      const pad = (v) => [v[0], v[1] - 0.0022, v[2]];
+      fingerSegs.push(seg, roundCone(pad(p), pad(q), d.r[i] * 0.97, (d.r[i + 1] ?? d.r[i]) * 0.96));
+      if (i < 2) fingerSegs.push(ellipsoid(q, [0.009, d.r[i + 1] + 0.0018, d.r[i + 1] + 0.0004]));
       prims.push({ f: seg, bone: `LeftHand${name}${i + 1}` });
       joints.push(q);
       p = q;
@@ -50,13 +53,13 @@ export function buildHand() {
   // weights computed in local frame
   const pw = primWeights(prims, 0.003);
   // Follow the actual joint centres, including the thumb's oblique axis.
-  const crease = srgb('#502718'), tan = srgb('#805035'), flush = srgb('#99452c');
+  const crease = srgb('#502718'), tan = srgb('#755845'), flush = srgb('#884e3a');
   const color = (p) => {
     const [x,y,z] = handWorldToLocal(p);
     const back = smoothstep(-0.005, 0.012, y);
     const grain = fbm(x * 123, y * 153, z * 245, 3);
     let c = mix(tan, HEAD_COLORS.skinDark, 0.28 + grain * 0.23);
-    let value = 0.72 + 0.33 * grain;
+    let value = 0.67 + 0.21 * grain;
     for (const { name, joints } of digits) {
       const [a] = joints;
       if (name !== 'Thumb') {
@@ -69,10 +72,10 @@ export function buildHand() {
         const dist = Math.hypot(x - u, y - v, z - w);
         if (dist > 0.022) continue;
         const r = i ? 0.013 : 0.021;
-        c = mix(c, flush, 0.65 * smoothstep(r, r * 0.47, dist));
+        c = mix(c, flush, 0.41 * smoothstep(r, r * 0.47, dist));
         const fold = x - u + (name === 'Thumb' ? 0.9 * (z - w) : 0.18 * Math.abs(z - w));
         const weight = smoothstep(r, 0.007, dist);
-        c = mix(c, crease, weight * 0.62 * smoothstep(0.003, 0, Math.abs(fold + 0.002)));
+        c = mix(c, crease, weight * 0.78 * smoothstep(0.0035, 0, Math.abs(fold + 0.002)));
         value += 0.22 * weight * smoothstep(0.004, 0, Math.abs(fold - 0.002));
       }
     }
@@ -112,6 +115,10 @@ export function buildHand() {
     for (const { joints } of digits) d = Math.min(d, Math.hypot(...q.map((v, i) => v - joints[3][i])));
     return mix(nailBed, cuticle, smoothstep(0.007, 0.011, d));
   };
-  const nailBed = srgb('#a7684c'), cuticle = srgb('#6f3625');
-  return { raw: world, color, nails, nailColor, weights: (p) => pw(handWorldToLocal(p)), sdf: (p) => f(handWorldToLocal(p)) };
+  const nailBed = srgb('#a77862'), cuticle = srgb('#6f3625');
+  const uv = ([x, y, z]) => {
+    const q = handWorldToLocal([Math.abs(x), y, z]);
+    return [q[0] * 11, (q[2] + 0.63 * q[1]) * 11];
+  };
+  return { raw: world, color, uv, nails, nailColor, weights: (p) => pw(handWorldToLocal(p)), sdf: (p) => f(handWorldToLocal(p)) };
 }

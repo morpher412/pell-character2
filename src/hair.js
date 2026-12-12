@@ -140,10 +140,14 @@ export function buildHair() {
       if (k) acc += Math.hypot(...sub(cen[k], cen[k - 1]));
       const [, nr, bn] = frame[k];
       // full width a little after the root, tapering to a fine point
-      const prof = Math.min(1, (from > 0 ? 0 : 0.04) + u * (from > 0 ? 4 : 6)) * (1 - 0.92 * Math.pow(smoothstep(taper, 1, u), 1.3)) * (1 + grow * smoothstep(0.2, 0.7, t));
+      // Let wider locks dissolve into a hairline over the final third.
+      // Taper the ridge too, so no raised blade survives at a narrow tip.
+      const rootWidth = Math.min(1, (from > 0 ? 0 : 0.04) + u * (from > 0 ? 4 : 6));
+      const endWidth = 1 - 0.992 * Math.pow(smoothstep(taper, 1, u), 1.22);
+      const prof = rootWidth * endWidth * (1 + grow * smoothstep(0.2, 0.7, t));
       for (let m = 0; m < 3; m++) {
         const cx = m - 1, sy = m === 1 ? 1 : 0;
-        const q = add(add(cen[k], scl(bn, cx * w * 0.5 * prof)), scl(nr, sy * h * 0.5 * Math.min(1, prof * 1.4)));
+        const q = add(add(cen[k], scl(bn, cx * w * 0.5 * prof)), scl(nr, sy * h * 0.5 * Math.min(1, prof * 1.4) * smoothstep(0, 0.32, endWidth)));
         P.push(...q);
         // deep in the mane (near the scalp) dark, gold toward the outer tips on the sunlit side
         const r = Math.hypot(...sub(q, CC)), dq = norm(sub(q, CC));
