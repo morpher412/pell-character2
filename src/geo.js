@@ -81,6 +81,8 @@ export function sdfMesh(f, bmin, bmax, h, opts = {}) {
   if (opts.targetTris && idx.length / 3 > opts.targetTris) {
     const [out] = MeshoptSimplifier.simplify(idx, r.positions, 3, opts.targetTris * 3, opts.maxError ?? 0.01, []);
     idx = out;
+    const [remap, count] = MeshoptSimplifier.compactMesh(idx);
+    r.positions = compactAttribute(r.positions, 3, remap, count);
   }
   // fix individually folded triangles (from projection/decimation) against the SDF gradient
   const P = r.positions, I = Array.from(idx), e = h * 0.3;
@@ -301,4 +303,13 @@ function finalizeFlat(raw, { colorFn, color = [1, 1, 1], jitter = 0.08, hueJitte
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return geo;
+}
+
+export function compactAttribute(data, stride, remap, count) {
+  const result = new Float32Array(count * stride);
+  for (let i = 0; i < remap.length; i++) {
+    if (remap[i] >= count) continue;
+    for (let j = 0; j < stride; j++) result[remap[i] * stride + j] = data[i * stride + j];
+  }
+  return result;
 }

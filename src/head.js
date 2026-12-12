@@ -319,7 +319,7 @@ export function faceUV(x, y, z) {
 export function buildHead() {
   const f = headSDF();
   const scaled = (p) => f([p[0] / HS, p[1] / HS, p[2] / HS]) * HS;
-  const raw = sdfMesh(scaled, [-0.1, -0.215, -0.13], [0.1, 0.14, 0.135], 0.0014, { targetTris: 32000, maxError: 0.0015 });
+  const raw = sdfMesh(scaled, [-0.1, -0.215, -0.13], [0.1, 0.14, 0.135], 0.0014, { targetTris: 23500, maxError: 0.0015 });
   const world = mapPoints(raw, (q) => [q[0] + HC[0], q[1] + HC[1], q[2] + HC[2]]);
   const color = (p) => headColor([(p[0] - HC[0]) / HS, (p[1] - HC[1]) / HS, (p[2] - HC[2]) / HS]);
   const sdf = (p) => scaled([p[0] - HC[0], p[1] - HC[1], p[2] - HC[2]]);

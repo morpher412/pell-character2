@@ -1,3 +1,4 @@
+import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { CatmullRomCurve3, Vector3 } from 'three';
 // Pell's hair, as painted: a thick, loose, airy mane of wavy strand clumps. A thin dark cap on the scalp, and over
 // it several hundred clumps combed from their roots (up and back off the forehead, back from the temples, down at
@@ -6,7 +7,7 @@ import { CatmullRomCurve3, Vector3 } from 'three';
 // strands toward its ends; fine flyaway strands catch the light on top. Grey at the temples, a clear grey streak
 // sweeping back on his right temple, grey through the sides. Head-local, metres.
 import { headSDF, hairRegion, HAIR_CC as CC, HC, HS } from './head.js';
-import { srgb, mix, sdfMesh, mapPoints } from './geo.js';
+import { srgb, mix, sdfMesh, mapPoints, compactAttribute } from './geo.js';
 import { smoothstep, smax, lerp, clamp, noise3 } from './sdf.js';
 
 // colours as painted (lit, as they look in the busts); the bake divides the render lights out (src/pell.js)
@@ -118,6 +119,7 @@ export function buildHair() {
   };
   const outward = (p) => norm(sub(p, [CC[0], Math.min(p[1], CC[1] + 0.02), CC[2]]));
 
+  const ribbons = [];
   const P = [], I = [], CO = [], UV = [], PJ = []; // PJ: how much of the bust painting's colour each vertex may take
   // one tapered strand along path(t) (t 0..1): a ribbon of width w lying in the surface, its middle raised by h (a soft
   // lock, not a tube; seen from both sides), offsets in the frame (side, out) as functions of t, colour col with its
@@ -164,6 +166,7 @@ export function buildHair() {
     // (front facing out along nr; the back a copy of its own vertices, wound the other way: its normals are turned out
     // with the mane's below, so a ribbon seen from behind is lit like its front, not dark)
     const nv = (K + 1) * 3, back = base + nv;
+    ribbons.push([base, back]);
     P.push(...P.slice(base * 3, back * 3)); CO.push(...CO.slice(base * 3, back * 3)); UV.push(...UV.slice(base * 2, back * 2));
     for (let k = 0; k < nv * 2; k++) PJ.push(proj);
     for (let k = 0; k < K; k++)
@@ -607,7 +610,7 @@ export function buildHair() {
     const nape = 0.014 * smoothstep(-0.041, -0.084, p[2]) * smoothstep(0.084, 0.025, p[1]) * smoothstep(-0.1, -0.048, p[1]);
     return smax(smax(head(p) - lerp(0.0003, 0.0035 + nape, smoothstep(0.006, 0.022, -r)), r, 0.003), -capOff(p), 0.004);
   };
-  const capRaw = sdfMesh(cap, [-0.112, -0.106, -0.148], [0.112, 0.14, 0.12], 0.002, { targetTris: 16000, maxError: 0.0008 });
+  const capRaw = sdfMesh(cap, [-0.112, -0.106, -0.148], [0.112, 0.14, 0.12], 0.002, { targetTris: 7200, maxError: 0.003 });
   const capCol = [], capUV = [];
   for (let i = 0; i < capRaw.positions.length; i += 3) {
     const p = [capRaw.positions[i], capRaw.positions[i + 1], capRaw.positions[i + 2]];
@@ -629,5 +632,44 @@ export function buildHair() {
   locks.colors = CO; locks.uvs = UV; locks.projW = PJ;
   const capW = mapPoints({ positions: Array.from(capRaw.positions), indices: capRaw.indices }, toWorld);
   capW.colors = capCol; capW.uvs = capUV;
-  return { locks, cap: capW };
+  return { locks, cap: capW, simplify: (g) => simplifyHair(g, ribbons) };
+}
+
+// Reduce the painted ribbons in pairs. Each quad in strand() has six front
+// indices followed by six back indices. Reuse the same collapses on both
+// sides to avoid cracks while retaining each side's colours and normals.
+function simplifyHair(g, ribbons) {
+  const { position, uv, color } = g.attributes, indices = g.index.array;
+  const front = new Uint32Array(indices.length / 2), back = new Uint32Array(position.count);
+  const lock = new Uint8Array(position.count), paint = new Float32Array(position.count * 5);
+  const metric = new Float32Array(position.array.length);
+  for (let i = 0; i < indices.length; i += 12) front.set(indices.subarray(i, i + 6), i / 2);
+  for (const [root, end] of ribbons) {
+    // Increase the error cost of straightening a highlighted curl. Only
+    // the simplifier sees these scaled coordinates, never the renderer.
+    const peak = Math.max(...color.array.subarray(root * 3, end * 3));
+    const scale = 1 + 2.7 * smoothstep(0.12, 0.62, peak);
+    // Pin a point and the width just inside each end. Otherwise the
+    // simplifier clips tapered tips and drops the fine hairline entirely.
+    lock[root + 1] = lock[root + 3] = lock[root + 5] = 1;
+    lock[end - 2] = lock[end - 4] = lock[end - 6] = 1;
+    for (let v = root; v < end; v++) {
+      back[v] = v + end - root;
+      for (let k = 0; k < 3; k++) metric[v * 3 + k] = (position.array[v * 3 + k] - HC[k]) * scale;
+      paint.set(uv.array.subarray(v * 2, v * 2 + 2), v * 5);
+      paint.set(color.array.subarray(v * 3, v * 3 + 3), v * 5 + 2);
+    }
+  }
+  // Sparse excludes the coincident back vertices from seam detection.
+  const [reduced] = MeshoptSimplifier.simplifyWithAttributes(front, metric, 3,
+    paint, 5, [0.005, 0.002, 0.006, 0.006, 0.006], lock, 44000 * 3, 0.01, ['Sparse']);
+  const both = new Uint32Array(reduced.length * 2);
+  both.set(reduced);
+  for (let i = 0; i < reduced.length; i++) both[both.length - 1 - i] = back[reduced[i]];
+  const [remap, count] = MeshoptSimplifier.compactMesh(both);
+  for (const [name, attr] of Object.entries(g.attributes)) {
+    const data = compactAttribute(attr.array, attr.itemSize, remap, count);
+    g.setAttribute(name, new attr.constructor(data, attr.itemSize));
+  }
+  g.setIndex(Array.from(both));
 }

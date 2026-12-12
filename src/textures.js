@@ -77,8 +77,8 @@ export function makeTextures() {
   // Weathered hands
   T.skin = canvasTex(512, (ctx, s) => {
     const r = rng(11); fill(ctx, s, 0.9);
-    strokes(ctx, s, r, { count: 1600, len: 24, width: 8, light: 1.0, dark: 0.56, alpha: 0.28 });
-    strokes(ctx, s, r, { count: 4400, len: 11, width: 3, light: 1.0, dark: 0.42, alpha: 0.33 });
+    strokes(ctx, s, r, { count: 1600, len: 24, width: 8, light: 1.0, dark: 0.64, alpha: 0.23 });
+    strokes(ctx, s, r, { count: 4400, len: 11, width: 3, light: 1.0, dark: 0.55, alpha: 0.23 });
   });
   // waxed canvas: broad knife strokes + faint weave
   T.canvas = canvasTex(1024, (ctx, s) => {

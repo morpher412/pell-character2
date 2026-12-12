@@ -59,7 +59,7 @@ export function buildHand() {
     const back = smoothstep(-0.005, 0.012, y);
     const grain = fbm(x * 123, y * 153, z * 245, 3);
     let c = mix(tan, HEAD_COLORS.skinDark, 0.28 + grain * 0.23);
-    let value = 0.67 + 0.21 * grain;
+    let value = 0.78 + 0.24 * grain;
     for (const { name, joints } of digits) {
       const [a] = joints;
       if (name !== 'Thumb') {

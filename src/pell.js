@@ -254,13 +254,14 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
     post: (g) => {
       relightHair(g, 0.85);
       // where the bust shows it, the painting's own hair colour (golden lit locks, the grey streak) over that
-      if (!paint) return;
+      if (!paint) return hair.simplify(g);
       const skin = skinMask(paint.width, paint.height, 10, 6);
       projectColors([g], [headGeo, capGeo, g], paint, BUST_CAM, { toLocal, pw: [hair.locks.projW], ...LIGHTS, delight: 1, floor: 0.12, gain: [1.5, 1.72, 1.98], strength: 0.53, rad: 2,
         // (the painted hair ends at his jaw: below it the bust shows the coat and hood; and never the painted skin,
         // which the locks' roots at the hairline would take on)
         paintMask: (u, v) => (1 - Math.min(1, Math.max(0, (v - 365) / 30))) * (1 - skin(u, v)) });
       softenHairline(g, M.Face.map.image, head.sdf);
+      hair.simplify(g);
     },
     opts: { jitter: 0.05, hueJitter: 0, facetSize: 0.012, indexed: true },
   });
