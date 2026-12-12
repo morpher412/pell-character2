@@ -194,7 +194,22 @@ export function makeTextures() {
     // single darker and lighter hairs
     strokes(ctx, s, r, { count: 2600, len: 220, width: 1.4, light: 1.0, dark: 0.55, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.02 });
     strokes(ctx, s, r, { count: 1200, len: 180, width: 1.0, light: 1.0, dark: 0.95, alpha: 0.35, angle: Math.PI / 2, angleJitter: 0.02 });
+    // Thin the outer fibres in small groups. At a distance the mipmaps
+    // retain a soft edge, while the core and the cap stay opaque.
+    ctx.globalCompositeOperation = 'destination-in';
+    const fringe = ctx.createLinearGradient(0, 0, s, 0);
+    for (const [t, a] of [[0, 0.06], [0.08, 0.48], [0.18, 0.94], [0.24, 1]]) {
+      fringe.addColorStop(t, 'rgba(255,255,255,' + a + ')');
+      fringe.addColorStop(1 - t, 'rgba(255,255,255,' + a + ')');
+    }
+    ctx.fillStyle = fringe;
+    ctx.fillRect(0, 0, s, s);
     ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 23; i++) {
+      const u = r() * 0.14, x = s * (i % 2 ? u : 1 - u);
+      ctx.fillStyle = 'rgba(228,220,209,0.8)';
+      ctx.fillRect(x, 0, 1 + r() * 4, s);
+    }
   });
   // metal: brushed
   T.metal = canvasTex(256, (ctx, s) => {

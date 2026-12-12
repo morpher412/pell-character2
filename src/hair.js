@@ -528,6 +528,11 @@ export function buildHair() {
   sweep([[-98,30,-25],[-112,14,-43],[-113,-6,-45],[-101,-25,-46],[-100,-43,-53],[-116,-53,-58],[-131,-45,-64]], 16, COL.dark, COL.warm);
   sweep([[-92,12,-22],[-105,-10,-34],[-98,-38,-37],[-99,-56,-39],[-116,-63,-47],[-130,-58,-64]], 9, COL.mid, COL.blond);
   sweep([[-83,8,-21],[-89,-17,-28],[-92,-41,-32],[-83,-66,-43],[-90,-81,-55],[-104,-81,-63]], 18, COL.deep, COL.warm);
+  // The shorter, shadowed side breaks outward in smaller waves.
+  sweep([[46,85,70],[69,87,76],[91,71,62],[102,49,45],[109,45,28],[112,52,13]], 8, COL.mid, COL.grey);
+  sweep([[69,76,58],[85,52,61],[96,36,56],[112,23,39],[116,4,24],[109,-5,18]], 12, COL.dark, COL.blond);
+  sweep([[81,55,46],[92,33,50],[107,17,41],[111,-3,24],[102,-14,15]], 6, COL.mid, COL.grey);
+  sweep([[87,34,14],[97,22,11],[107,9,6],[110,-12,2],[107,-29,-13],[116,-42,-28]], 12, COL.dark, COL.warm);
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
