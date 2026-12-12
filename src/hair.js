@@ -194,7 +194,7 @@ export function buildHair() {
       // (ribbons wider than the old tubes, their cut-out edges part into hairs; of uneven width)
       const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = (n === 1 ? w : w * R(0.45, 0.9)) * 1.48;
       strand(pts, {
-        w: ww, h: Math.min(h, ww * 0.3), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(24 * (to - from))), gold, tip, root, grow,
+        w: ww, h: Math.min(h, ww * 0.3), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(19 * (to - from))), gold, tip, root, grow,
         off: (t) => [w * (o * 0.5 + ow) * 0.6 + w * (o * spread + ow) * smoothstep(0.3, 1, t), h * oo * smoothstep(0.2, 1, t)],
       });
     }
@@ -332,6 +332,15 @@ export function buildHair() {
     }
   }
 
+  // Compress stray loops into the underlying mass before laying the
+  // parting over it. Keep the lower curls loose behind the ears.
+  for (let i = 0; i < P.length; i += 3) {
+    const d = sub(P.slice(i, i + 3), CC), n = norm(d);
+    const top = smoothstep(0.012, 0.09, P[i + 1]);
+    const excess = Math.max(0, Math.hypot(...d) - surfR(n) - 0.012);
+    for (let j = 0; j < 3; j++) P[i + j] -= n[j] * top * 0.88 * excess;
+  }
+
   // Sweeps that define the portrait, in head-local millimetres. A broad
   // underlock carries a few narrower brush strokes around the same bend.
   function sweep(points, width, base, light) {
@@ -349,8 +358,30 @@ export function buildHair() {
   }
   sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,90], [-51,43,76], [-69,49,47], [-89,43,32]], 15, COL.deep, COL.warm);
   sweep([[-51,30,49], [-64,26,46], [-80,31,39], [-91,42,14], [-96,36,-19], [-94,19,-58]], 12, mix(COL.dark, COL.grey, 0.48), srgb('#cbb7a0'));
-  sweep([[-14,101,66], [-42,95,77], [-65,76,65], [-87,63,37], [-98,67,5], [-107,54,-30]], 21, COL.dark, COL.gold);
-  sweep([[16,90,66], [4,115,78], [-18,128,61], [-47,117,54], [-77,103,36], [-92,109,5]], 18, COL.mid, COL.blond);
+  // Neighbouring hairs interpolate between two comb lines, sharing the
+  // same crest but breaking into individual strokes at the edge.
+  function wave(lower, upper, warm) {
+    const path = (a) => new CatmullRomCurve3(a.map((p) => new Vector3(...p).multiplyScalar(0.001))).getSpacedPoints(48);
+    const lo = path(lower), hi = path(upper);
+    for (let j = 0; j < 22; j++) {
+      const v = (j + R(-0.25, 0.25)) / 21;
+      const pts = lo.map((p, k) => p.clone().lerp(hi[k], v).toArray());
+      const crest = Math.sin(v * Math.PI);
+      const lift = 0.009 * crest + R(-0.001, 0.001);
+      const tint = mix(COL.deep, COL.mid, R(0.25, 0.85));
+      const offset = (t) => [0.0015 * Math.sin(12 * t + v * 4), lift * Math.sin(t * Math.PI)];
+      strand(pts, { w: R(0.005, 0.009), h: 0.0012, K: 26, col: tint, off: offset, to: R(0.81, 1), taper: 0.56, proj: 0.23 });
+      const shine = mix(tint, warm, R(0.04, 0.42) * crest);
+      strand(pts, { w: R(0.0005, 0.0015), h: 0.0004, K: 22, col: shine, from: R(0, 0.24), to: R(0.67, 1), proj: 0.1,
+        off: (t) => [offset(t)[0] + 0.001 * Math.cos(t * 16 + j), offset(t)[1] + 0.0013] });
+    }
+  }
+  wave([[14,77,72],[1,93,91],[-24,92,94],[-56,76,78],[-80,62,54],[-96,61,12],[-99,45,-31]],
+       [[24,92,50],[12,121,69],[-18,138,62],[-47,128,50],[-76,106,33],[-94,92,-9],[-92,62,-66]], COL.blond);
+  wave([[-23,75,77],[-43,57,81],[-65,46,61],[-88,47,34],[-98,40,3],[-101,20,-43]],
+       [[-11,98,74],[-35,94,88],[-64,83,76],[-88,74,45],[-101,78,-2],[-91,53,-50]], COL.gold);
+  wave([[21,71,73],[43,81,71],[64,71,58],[81,45,39],[88,26,-2],[89,5,-39]],
+       [[14,91,54],[39,112,63],[66,102,43],[86,76,3],[96,59,-36],[87,35,-76]], COL.warm);
 
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
