@@ -396,6 +396,21 @@ export function buildHair() {
 
   sweep([[-67,23,26],[-78,16,18],[-87,19,1],[-101,31,-25],[-108,32,-56],[-106,6,-83]], 16, COL.mid, COL.silver);
   sweep([[-79,18,3],[-86,10,-10],[-87,1,-30],[-97,-8,-61],[-94,-20,-83]], 14, COL.dark, COL.blond);
+  // Fill the gap behind each ear with a loose turn toward the nape.
+  for (const side of [-1, 1]) {
+    const turn = (path) => path.map(([x, y, z]) => [side * x, y, z]);
+    wave(turn([[78,10,-15],[90,0,-43],[100,-17,-58],[96,-43,-81],[77,-78,-94]]),
+         turn([[80,47,-22],[100,32,-41],[110,14,-63],[104,-11,-94],[82,-58,-116]]), COL.warm);
+  }
+  // The halo breaks away from the painted crest in short, irregular wisps.
+  const halo = new CatmullRomCurve3([
+    [14,91,61],[5,124,78],[-24,141,62],[-51,122,61],[-77,110,42],[-101,90,-4],[-98,68,-38],
+  ].map((p) => new Vector3(...p).multiplyScalar(0.001))).getSpacedPoints(48).map((p) => p.toArray());
+  for (let j = 0; j < 32; j++) {
+    const t = R(-1, 1), h = R(0, 0.008);
+    strand(halo, { w: R(0.0003, 0.0011), h: 0.0002, K: 25, gold: 0.5, col: mix(COL.mid, COL.blond, R(0.1, 0.67)),
+      off: (u) => [t * 0.018 + 0.004 * Math.sin(u * 12 + j), h * Math.sin(u * 11 + j)], from: R(0, 0.32), to: R(0.6, 1), proj: 0.18 });
+  }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {

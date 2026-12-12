@@ -144,13 +144,13 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
         // The far wall of the nose is edge-on to the source camera.
         // Crossfade by distance from the ridge, independently of the depth test.
         const nose = sstep(0.034, 0.021, x) * sstep(0.026, 0.012, y) * sstep(-0.046, -0.029, y);
-        const side = sstep(0.002, 0.009, x) * nose;
+        const side = sstep(0.002, 0.009, x) * nose * (1 - 0.4 * sstep(0.012, 0.021, x));
         const region = Math.max(0.72 * cheek * (1 - w * (1 - fw)), side) * sstep(-0.102, -0.078, y);
         const su = u - 2 * cam.s * R[0][0] * x, sv = v + 2 * cam.s * R[1][0] * x;
         // Keep the diagonal scar on his right only. Borrow adjacent clear
         // skin inside a feathered strip along the painted scar.
         const scar = 334 - 0.55 * (su - 565);
-        const avoid = sstep(18, 5, Math.abs(sv - scar)) * sstep(718, 685, su);
+        const avoid = sstep(18, 5, Math.abs(sv - scar)) * sstep(723, 695, su);
         reflected = sample(su, sv);
         if (avoid > 0) {
           const clean = sample(su, sv + 21);
@@ -159,6 +159,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
         blend = region * paintMask(su, sv) * paintOK(reflected)
           * sstep(555, 603, su) * sstep(0.005, 0.036, at(2));
       }
+      const sourceLight = blend > 0 ? [at(3), at(4), at(5)] : null;
       FW[k] = w * fw; CORE[k] = w > 0.7 && fw < 0.1 ? 1 : 0;
       for (let ch = 0; ch < 3; ch++) {
         let want = (C0[a * 3 + ch] * w0 + C0[b * 3 + ch] * w1 + C0[c * 3 + ch] * w2) * LUT[old[k * 4 + ch]];
@@ -167,7 +168,7 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
           want += (albedo(pc, lt, ch) * (1 + (det - 1) * fw) - want) * w;
         }
         if (blend > 0) {
-          const source = albedo(reflected, [at(3), at(4), at(5)], ch);
+          const source = albedo(reflected, sourceLight, ch);
           want += (source - want) * blend;
         }
         const vcol = VC[a * 3 + ch] * w0 + VC[b * 3 + ch] * w1 + VC[c * 3 + ch] * w2;
