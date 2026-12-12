@@ -338,7 +338,7 @@ export function buildHair() {
     const d = sub(P.slice(i, i + 3), CC), n = norm(d);
     const top = smoothstep(0.012, 0.09, P[i + 1]);
     const excess = Math.max(0, Math.hypot(...d) - surfR(n) - 0.012);
-    for (let j = 0; j < 3; j++) P[i + j] -= n[j] * top * 0.88 * excess;
+    for (let j = 0; j < 3; j++) P[i + j] -= n[j] * top * 0.66 * excess;
   }
 
   // Sweeps that define the portrait, in head-local millimetres. A broad
@@ -367,14 +367,14 @@ export function buildHair() {
       const v = (j + R(-0.25, 0.25)) / 21;
       const pts = lo.map((p, k) => p.clone().lerp(hi[k], v).toArray());
       const crest = Math.sin(v * Math.PI);
-      const lift = 0.006 * crest + R(-0.002, 0.002);
+      const lift = 0.009 * crest + R(-0.002, 0.002);
       const brown = mix(COL.deep, COL.mid, R(0.25, 0.85));
-      const silver = warm === COL.silver ? Math.sin(Math.PI * v) ** 2 * R(0.28, 0.87) : 0;
+      const silver = warm === COL.silver ? Math.sin(Math.PI * v) ** 2 * R(0.04, 0.24) : 0;
       const tint = mix(brown, srgb('#928675'), silver);
       const phase = j * 3.7;
       const offset = (t) => [
-        0.004 * Math.sin(13 * t + v * 6) + 0.0019 * Math.sin(15 * t + phase),
-        (lift + 0.004 * Math.cos(17 * t + v * 12)) * Math.sin(t * Math.PI),
+        0.007 * Math.sin(13 * t + v * 6) + 0.0019 * Math.sin(15 * t + phase),
+        (lift + 0.008 * Math.cos(17 * t + v * 12)) * Math.sin(t * Math.PI),
       ];
       strand(pts, { w: R(0.005, 0.009), h: 0.0012, K: 26, col: tint, off: offset, to: R(0.81, 1), taper: 0.56, proj: 0.23 });
       const shine = mix(tint, warm, R(0.03, 0.34) * crest);
@@ -382,16 +382,16 @@ export function buildHair() {
         off: (t) => [offset(t)[0] + 0.001 * Math.cos(t * 16 + j), offset(t)[1] + 0.0015 + 0.002 * Math.sin(19 * t + phase)] });
     }
   }
-  wave([[14,77,72],[1,93,91],[-24,98,93],[-56,84,78],[-80,66,54],[-96,61,12],[-99,45,-31]],
-       [[24,92,50],[12,121,69],[-18,144,62],[-47,128,50],[-76,111,33],[-99,98,-9],[-92,62,-66]], COL.blond);
-  wave([[-23,75,77],[-43,68,81],[-65,57,62],[-88,58,34],[-98,40,3],[-101,20,-43]],
+  wave([[14,77,72],[1,93,91],[-24,102,97],[-56,78,83],[-82,75,55],[-104,94,14],[-110,58,-33]],
+       [[24,92,50],[12,121,69],[-18,147,65],[-47,126,55],[-75,125,37],[-100,110,-9],[-92,62,-66]], COL.blond);
+  wave([[-23,75,77],[-43,68,81],[-65,57,62],[-89,53,43],[-107,77,19],[-110,57,-28]],
        [[-11,98,74],[-35,94,88],[-64,83,76],[-88,74,45],[-101,78,-2],[-91,53,-50]], COL.gold);
-  wave([[21,71,73],[43,81,71],[64,71,58],[81,45,39],[88,26,-2],[89,5,-39]],
-       [[14,91,54],[39,112,63],[66,102,43],[86,76,3],[96,59,-36],[87,35,-76]], COL.warm);
+  wave([[21,71,73],[43,89,78],[69,75,65],[83,52,52],[99,37,12],[89,5,-39]],
+       [[14,91,54],[39,119,63],[69,106,43],[88,81,18],[96,59,-36],[87,35,-76]], COL.warm);
 
   wave([[-56,32,42],[-73,23,41],[-89,23,16],[-97,37,-10],[-97,29,-37],[-99,9,-71]],
        [[-45,51,62],[-66,44,61],[-87,43,43],[-98,56,3],[-104,47,-38],[-99,35,-72]], COL.silver);
-  sweep([[-54,35,54],[-71,28,49],[-87,29,30],[-99,41,-1],[-105,40,-27],[-98,20,-53]], 13, COL.grey, srgb('#c1ae92'));
+  sweep([[-54,35,54],[-71,28,49],[-87,29,30],[-99,41,-1],[-105,40,-27],[-98,20,-53]], 9, COL.dark, srgb('#c1ae92'));
   sweep([[-64,13,23],[-75,8,17],[-84,10,-8],[-95,21,-22],[-103,13,-52]], 9, COL.dark, COL.silver);
 
   sweep([[-67,23,26],[-78,16,18],[-87,19,1],[-101,31,-25],[-108,32,-56],[-106,6,-83]], 16, COL.mid, COL.silver);
@@ -402,6 +402,18 @@ export function buildHair() {
     wave(turn([[78,10,-15],[90,0,-43],[100,-17,-58],[96,-43,-81],[77,-78,-94]]),
          turn([[80,47,-22],[100,32,-41],[110,14,-63],[104,-11,-94],[82,-58,-116]]), COL.warm);
   }
+  // Separate silver locks curl up through the dark roots and part at their ends.
+  const silverStart = P.length;
+  sweep([[-53,34,55],[-65,32,64],[-83,31,53],[-101,44,31],[-107,52,8],[-113,49,-23]], 8, COL.silver, srgb('#dac9af'));
+  sweep([[-58,25,41],[-73,21,52],[-90,23,39],[-102,37,19],[-113,39,-13]], 6, COL.grey, srgb('#ae9d90'));
+  sweep([[-58,40,53],[-75,44,64],[-90,40,54],[-104,48,26],[-110,64,13]], 5, COL.grey, srgb('#c3afa0'));
+  const silverEnd = P.length;
+  // Loose outer curls turn across the comb lines and lift off the crest.
+  sweep([[5,95,78],[-5,127,91],[-34,134,89],[-62,105,78],[-85,100,64],[-108,115,30]], 15, COL.mid, COL.blond);
+  sweep([[-16,127,73],[-42,144,68],[-74,129,50],[-104,100,23],[-120,106,13]], 12, COL.dark, COL.gold);
+  sweep([[-23,84,92],[-43,69,93],[-74,78,77],[-96,73,54],[-113,88,38]], 12, COL.mid, COL.gold);
+  sweep([[27,88,61],[49,105,82],[75,83,73],[90,60,58],[85,38,62]], 14, COL.mid, COL.blond);
+  sweep([[-65,52,45],[-90,61,52],[-109,51,38],[-121,36,13],[-116,26,25]], 11, COL.warm, COL.gold);
   // The halo breaks away from the painted crest in short, irregular wisps.
   const halo = new CatmullRomCurve3([
     [14,91,61],[5,124,78],[-24,141,62],[-51,122,61],[-77,110,42],[-101,90,-4],[-98,68,-38],
@@ -409,7 +421,7 @@ export function buildHair() {
   for (let j = 0; j < 32; j++) {
     const t = R(-1, 1), h = R(0, 0.008);
     strand(halo, { w: R(0.0003, 0.0011), h: 0.0002, K: 25, gold: 0.5, col: mix(COL.mid, COL.blond, R(0.1, 0.67)),
-      off: (u) => [t * 0.018 + 0.004 * Math.sin(u * 12 + j), h * Math.sin(u * 11 + j)], from: R(0, 0.32), to: R(0.6, 1), proj: 0.18 });
+      off: (u) => [t * 0.012 + 0.004 * Math.sin(u * 12 + j), h * Math.sin(u * 11 + j) - 0.003], from: R(0, 0.32), to: R(0.6, 1), proj: 0.18 });
   }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
@@ -457,6 +469,7 @@ export function buildHair() {
   {
     const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], LM = lum(COL.mid);
     for (let v = 0; v < P.length / 3; v++) {
+      if (v * 3 >= silverStart && v * 3 < silverEnd) continue;
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
       const keep = Math.max(
         smoothstep(-0.035, -0.05, x) * smoothstep(-0.005, 0.01, y) * smoothstep(0.062, 0.039, y) * smoothstep(0.025, 0.005, Math.abs(y - 0.024 - 0.018 * Math.cos(z * 50))) * smoothstep(-0.075, -0.05, z),
@@ -476,9 +489,10 @@ export function buildHair() {
   // where the skin shows between the short hairs as painted)
   const cap = (p) => {
     const r = capEdge(p);
-    return smax(smax(head(p) - lerp(0.0003, 0.0035, smoothstep(0.006, 0.022, -r)), r, 0.003), -capOff(p), 0.004);
+    const nape = 0.024 * smoothstep(-0.041, -0.084, p[2]) * smoothstep(0.084, 0.025, p[1]) * smoothstep(-0.1, -0.048, p[1]);
+    return smax(smax(head(p) - lerp(0.0003, 0.0035 + nape, smoothstep(0.006, 0.022, -r)), r, 0.003), -capOff(p), 0.004);
   };
-  const capRaw = sdfMesh(cap, [-0.1, -0.1, -0.13], [0.1, 0.14, 0.12], 0.002, { targetTris: 16000, maxError: 0.0008 });
+  const capRaw = sdfMesh(cap, [-0.112, -0.106, -0.148], [0.112, 0.14, 0.12], 0.002, { targetTris: 16000, maxError: 0.0008 });
   const capCol = [], capUV = [];
   for (let i = 0; i < capRaw.positions.length; i += 3) {
     const p = [capRaw.positions[i], capRaw.positions[i + 1], capRaw.positions[i + 2]];
