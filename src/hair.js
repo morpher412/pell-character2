@@ -356,7 +356,7 @@ export function buildHair() {
         off: (t) => [offset * (1 - 0.55 * t) + 0.003 * Math.sin(phase + t * 8), 0.0013 + 0.0022 * Math.sin(t * 8 + phase)] });
     }
   }
-  sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,90], [-51,43,76], [-69,49,47], [-89,43,32]], 15, COL.deep, COL.warm);
+  sweep([[14,79,70], [1,101,88], [-19,87,93], [-31,59,90], [-45,45,83], [-58,46,77], [-72,56,66]], 10, COL.mid, COL.blond);
   sweep([[-51,30,49], [-64,26,46], [-80,31,39], [-91,42,14], [-96,36,-19], [-94,19,-58]], 12, mix(COL.dark, COL.grey, 0.48), srgb('#cbb7a0'));
   // Neighbouring hairs interpolate between two comb lines, sharing the
   // same crest but breaking into individual strokes at the edge.
@@ -440,6 +440,17 @@ export function buildHair() {
     strand(path.pts, { w: R(0.00014, 0.0005), h: 0.0001, K: 7, col: mix(COL.mid, COL.warm, rnd()),
       root: 2.3, span: 0.28, taper: 0.52, proj: 0 });
   }
+  // The part rolls forward into a split curl. A few ends double back
+  // over the larger waves, breaking the parallel ridges on the crown.
+  sweep([[18,74,62],[11,95,82],[-4,104,90],[-23,89,100],[-39,61,95],[-58,48,84],[-77,58,61]], 7, COL.dark, COL.warm);
+  sweep([[20,80,71],[12,99,81],[-7,109,92],[-27,93,96],[-48,71,94],[-72,69,80],[-90,83,65]], 11, COL.mid, COL.blond);
+  sweep([[16,79,68],[15,102,77],[-2,123,83],[-30,110,98],[-58,91,85],[-79,96,76],[-87,109,69]], 10, COL.mid, COL.gold);
+  sweep([[-8,104,90],[-29,88,100],[-43,61,98],[-57,56,90],[-67,61,89]], 3, COL.dark, COL.warm);
+  sweep([[2,107,68],[-19,124,80],[-49,113,88],[-79,113,65],[-91,128,53],[-84,134,55]], 8, COL.mid, COL.gold);
+  sweep([[-38,80,79],[-69,67,81],[-97,80,64],[-110,96,49],[-108,106,39]], 6, COL.mid, COL.blond);
+  sweep([[19,69,64],[31,93,82],[53,94,86],[73,73,76],[81,43,65],[94,32,51],[105,39,44]], 10, COL.mid, COL.blond);
+  sweep([[43,87,81],[64,68,86],[74,44,77],[71,30,71],[75,22,68]], 4, COL.mid, COL.warm);
+
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
