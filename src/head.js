@@ -462,7 +462,7 @@ export function paintFaceTexture(THREE) {
     const fan = s > 0 ? [[-0.5, 0.011], [-0.22, 0.013], [0.05, 0.014], [0.3, 0.012], [0.55, 0.009]] : [[-0.42, 0.011], [-0.12, 0.013], [0.18, 0.012], [0.45, 0.009]];
     for (const [a, len] of fan) {
       const ox = s * (EYE.x + 0.0155), oy = EYE.y + 0.0005;
-      line(curve((t) => [ox + s * Math.cos(a) * len * t, oy + Math.sin(a) * len * t - 0.0015 * t * t], 0, 1, 8), 0.5, wrinkle, 0.5);
+      line(curve((t) => [ox + s * Math.cos(a) * len * t, oy + Math.sin(a) * len * t - 0.0015 * t * t], 0, 1, 8), 0.5, wrinkle, 0.32);
     }
     // under-eye creases (lifted on the smiling side)
     const lift = s < 0 ? 0.0015 : 0;
@@ -541,9 +541,11 @@ export function paintFaceTexture(THREE) {
     const l = Math.hypot(dx, 1);
     g.lineWidth = (0.22 + rnd() * 0.2) * MM;
     g.strokeStyle = grey ? 'rgba(255,252,244,0.35)' : 'rgba(34,22,16,0.26)';
+    g.globalAlpha = 1 - 0.46 * smoothstep(0.034, 0.065, Math.abs(x));
     const [ax, ay] = PX(x, y), [bx, by] = PX(x + (dx / l) * len, y - len / l);
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   }
+  g.globalAlpha = 1;
   // hairline: fine dark strands growing up into the hair, so skin and hair meet softly
   for (let i = 0; i < 2600; i++) {
     const x = (rnd() - 0.5) * 0.15, ax = Math.abs(x);

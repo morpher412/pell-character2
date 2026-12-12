@@ -216,7 +216,7 @@ export function makeMaterials(T) {
   // (ribbons, their edges cut out of the strand map; each ribbon has its own back faces, see src/hair.js)
   M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12, alphaTest: 0.5, alphaToCoverage: true });
   std('Eye', null, { roughness: 0.52 });
-  std('Coat', T.canvas, { roughness: 0.74, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.44, 0.44) });
+  std('Coat', T.canvas, { roughness: 0.88, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.44, 0.44) });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
   std('Shirt', T.plaid, { roughness: 0.9, side: THREE.DoubleSide });
   std('Trousers', T.cloth, { roughness: 0.9, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });

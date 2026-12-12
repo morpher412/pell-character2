@@ -5,7 +5,7 @@ import { roundCone, roundBox, ellipsoid, union, smin, smax, smoothstep, clamp, l
 import { J, ARM_DIR, chainWeights, blendWeights } from './rig.js';
 
 const C = {
-  coat: srgb('#3C4834'), coatHi: srgb('#5C6042'), coatLo: srgb('#212A21'), grime: srgb('#2A2A1F'), wear: srgb('#463A2B'),
+  coat: srgb('#303D35'), coatHi: srgb('#525640'), coatLo: srgb('#1E2925'), grime: srgb('#232720'), wear: srgb('#3A342D'),
   scarf: srgb('#76513A'), scarfDark: srgb('#523625'), knit: srgb('#4A3A2E'),
   trousers: srgb('#3D342D'), trousersHi: srgb('#5C5044'), boot: srgb('#2E2620'), scuff: srgb('#5E5448'), sole: srgb('#1E1814'),
   lace: srgb('#5E4632'), satchel: srgb('#4E3E30'), strap: srgb('#5A3F28'), brass: srgb('#B08A3A'), button: srgb('#241A14'),
@@ -290,7 +290,7 @@ const coatColor = (p, n) => {
   if (n[0] * p[0] + n[2] * p[2] < 0) return mix(C.coatLo, srgb('#33301F'), 0.3); // lining side
   const f = folds(Math.atan2(p[0], p[2]), p[1]) / 0.014;
   let c = mix(C.coat, f > 0 ? C.coatHi : C.coatLo, clamp(Math.abs(f) * 0.45, 0, 0.55));
-  c = mix(c, C.coatHi, clamp(n[1], 0, 1) * 0.2);
+  c = mix(c, C.coatHi, smoothstep(0.34, 0.91, n[1]) * 0.32);
   const w = smoothstep(0.0, 0.6, fbm(p[0] * 4 + 3.1, p[1] * 3, p[2] * 4, 3)) * 0.22 + smoothstep(0.75, 0.43, p[1]) * 0.2;
   c = mix(c, C.wear, clamp(w, 0, 0.4));
   return mix(c, C.grime, smoothstep(0.62, 0.43, p[1]) * 0.5);
@@ -365,7 +365,7 @@ function coat() {
   };
   const sleeve = tube(sleevePts, 26, 66, sleeveR);
   const sleeveColor = (p, n) => {
-    const c = mix(C.coat, C.coatHi, clamp(n[1], 0, 1) * 0.25);
+    const c = mix(C.coat, C.coatHi, smoothstep(0.28, 0.94, n[1]) * 0.38);
     return mix(c, C.wear, clamp(smoothstep(0.0, 0.6, fbm(p[0] * 4 + 3.1, p[1] * 3, p[2] * 4, 3)) * 0.3, 0, 0.4));
   };
   parts.push({ name: 'sleeve', raw: sleeve.raw, mat: 'Coat', colorFn: sleeveColor, weights: armChain, mirror: true, opts: { ...COAT_OPTS, crumple: [0.008, 18, [1, 1, 1]] } });
