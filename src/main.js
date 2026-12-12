@@ -55,6 +55,7 @@ crate.castShadow = crate.receiveShadow = true;
 crate.visible = false;
 scene.add(crate);
 let pell = null;
+let currentPose = 'rest';
 // thin teal rim (render look): a fresnel edge on the side facing the rim light, instead of a back light
 // that would flood every back-facing surface teal
 const rimUniforms = { rimDir: { value: new THREE.Vector3() }, rimColor: { value: new THREE.Color('#4fd1c5').multiplyScalar(1.1) } };
@@ -218,11 +219,13 @@ window.api = {
   },
   pose(name) {
     applyPose(pell, name);
+    currentPose = name;
     crate.visible = name === 'resting';
     return true;
   },
   render(view, override = {}) {
-    const v = { ...VIEWS[view], ...override };
+    const framing = view === 'bustL' && currentPose === 'pointing' ? { az: -13, dist: 2.55, target: [0.22, 1.39, 0.08] } : {};
+    const v = { ...VIEWS[view], ...framing, ...override };
     if (v.follow && pell) {
       // frame the head where the pose puts it: offset from the rest-pose head centre, carried by the Head bone
       const hb = pell.rig.bones.Head;
