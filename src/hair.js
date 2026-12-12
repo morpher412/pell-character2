@@ -233,7 +233,7 @@ export function buildHair() {
   for (const { d, p, edge } of roots) {
     const back = smoothstep(0.05, -0.75, d[2]), side = smoothstep(0.5, 0.92, Math.abs(d[0])), top = smoothstep(0.35, 0.85, d[1]);
     const front = smoothstep(0.3, 0.8, d[2]), ax = Math.abs(p[0]);
-    // the sideburns in front of the ears are painted on the skin (short grey-brown hair, src/head.js): no locks there
+    // Keep full-length clumps out of the short sideburns.
     if (ax > 0.05 && p[1] < 0.03 && p[2] > 0.0) continue;
     // the temples, above and in front of the ears: swept straight back over the tops of the ears, close to the
     // head; on his right this is the grey streak
@@ -269,6 +269,12 @@ export function buildHair() {
       lift: (u, dd, s) => 0.0015 + H * (1 - Math.exp(-s / 0.022)) + fl * flare(dd) + curl * smoothstep(0.7, 1, u) ** 2 + arc * Math.sin(Math.PI * Math.min(1, u * 1.6)),
     });
     if (!path) continue;
+    // Start the edge clumps just under the skin, then ease them onto
+    // the dilated comb surface so the roots cannot float over the brow.
+    if (edge && p[2] > 0) {
+      const inset = surfR(d) - surfDist(head, CC, d) + 0.002;
+      path.pts = path.pts.map((q, j) => add(q, scl(d, -inset * smoothstep(0.026, 0, path.len * j / (path.pts.length - 1)))));
+    }
     const hang = Math.max(side, back) * (temple ? 0.4 : 1);
     const pts = waved(path.pts, p, R(0.007, 0.012) * (0.6 + 0.4 * smoothstep(0.03, 0.1, path.len)) * (1 + 0.35 * hang), lerp(R(0.08, 0.12), R(0.08, 0.11), hang));
     // grey: the streak, and salt and pepper through the sides (more on his right) and a little on top
@@ -451,6 +457,25 @@ export function buildHair() {
   sweep([[19,69,64],[31,93,82],[53,94,86],[73,73,76],[81,43,65],[94,32,51],[105,39,44]], 10, COL.mid, COL.blond);
   sweep([[43,87,81],[64,68,86],[74,44,77],[71,30,71],[75,22,68]], 4, COL.mid, COL.warm);
 
+  // Narrow sideburns follow the cheek surface, in front of the ear.
+  // Long outer wisps merge with the swept hair above the temples.
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 46; j++) {
+      const v = j / 45, phase = R(0, 6), length = R(0.031, 0.052);
+      const pts = [];
+      for (let k = 0; k <= 12; k++) {
+        const t = k / 12;
+        const y = 0.034 - length * t;
+        const z = 0.014 + 0.021 * v + 0.006 * Math.cos(t * 4.6) + 0.002 * Math.sin(phase + 6 * t);
+        const x = surfDist(head, [0, y, z], [side, 0, 0]);
+        const rise = 0.001 + (0.013 + 0.003 * Math.cos(phase)) * (1 - t) ** 2;
+        pts.push([side * (x + rise), y, z]);
+      }
+      const brown = mix(COL.dark, COL.mid, rnd());
+      strand(pts, { w: R(0.0006, 0.0031), h: 0.0003, K: 12, taper: R(0.22, 0.58), proj: 0.22,
+        col: mix(brown, COL.silver, side < 0 ? R(0.02, 0.58) : R(0, 0.14)), tip: 0.66 });
+    }
+  }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
@@ -518,7 +543,7 @@ export function buildHair() {
   // where the skin shows between the short hairs as painted)
   const cap = (p) => {
     const r = capEdge(p);
-    const nape = 0.024 * smoothstep(-0.041, -0.084, p[2]) * smoothstep(0.084, 0.025, p[1]) * smoothstep(-0.1, -0.048, p[1]);
+    const nape = 0.014 * smoothstep(-0.041, -0.084, p[2]) * smoothstep(0.084, 0.025, p[1]) * smoothstep(-0.1, -0.048, p[1]);
     return smax(smax(head(p) - lerp(0.0003, 0.0035 + nape, smoothstep(0.006, 0.022, -r)), r, 0.003), -capOff(p), 0.004);
   };
   const capRaw = sdfMesh(cap, [-0.112, -0.106, -0.148], [0.112, 0.14, 0.12], 0.002, { targetTris: 16000, maxError: 0.0008 });
