@@ -309,7 +309,9 @@ export const browY = (ax) => {
 const UV_AXIS = 0.06, UV_K = FACE_SPAN / 3.5;
 export function faceUV(x, y, z) {
   const a = clamp(Math.atan2(x, z + UV_AXIS), -1.7, 1.7);
-  return [0.5 + (a * UV_K) / FACE_SPAN, 0.5 + y / FACE_SPAN];
+  // Reserve the lower strip for the full neck down to the shirt.
+  const height = y < -0.091 ? -0.091 + (y + 0.091) * 0.25 : y;
+  return [0.5 + (a * UV_K) / FACE_SPAN, 0.5 + height / FACE_SPAN];
 }
 
 export function buildHead() {
@@ -558,6 +560,15 @@ export function paintFaceTexture(THREE) {
     g.strokeStyle = grey ? 'rgba(200,192,182,0.4)' : 'rgba(46,32,24,0.32)';
     const [ax0, ay0] = PX(x, y), [bx, by] = PX(x + dx, y + len);
     g.beginPath(); g.moveTo(ax0, ay0); g.lineTo(bx, by); g.stroke();
+  }
+  // Broken strokes along the cords of the neck and their shadow under the jaw.
+  for (let i = 0; i < 1100; i++) {
+    const x = (rnd() - 0.5) * 0.102, y = -0.098 - rnd() * 0.081;
+    const length = 0.002 + rnd() * 0.014;
+    const cord = Math.abs(x) - (y + 0.185) * 0.49;
+    const lit = cord > 0 && cord < 0.008 || rnd() < 0.4;
+    line([[x, y], [x - Math.sign(x) * length * 0.48, y - length]],
+      0.18 + rnd() * 0.95, lit ? '#ffe0bb' : '#532b1b', 0.08 + rnd() * 0.23);
   }
   // plain border: clamped UVs at the back of the head sample this edge
   g.globalAlpha = 1; g.strokeStyle = 'rgb(222,222,222)'; g.lineWidth = 48; g.strokeRect(0, 0, S, S);

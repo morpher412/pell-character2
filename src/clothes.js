@@ -109,7 +109,7 @@ function trousers() {
     const stack = smoothstep(0.69, 0.93, v);
     const drag = smoothstep(0.05, 0.25, v) * smoothstep(0.55, 0.4, v);
     const ridge = (x) => { const s = Math.sin(x); return s > 0 ? s ** 0.7 : -((-s) ** 1.5) * 0.7; };
-    return 0.016 * kn * ridge(th * 3 + v * 60) + 0.018 * stack * ridge(v * 82 + 2.4 * Math.sin(th * 2 + v * 17)) + 0.007 * drag * ridge(th * 2 + v * 9 + 0.6)
+    return 0.016 * kn * ridge(th * 3 + v * 60) + 0.013 * stack * ridge(v * 82 + 2.4 * Math.sin(th * 2 + v * 17)) + 0.007 * drag * ridge(th * 2 + v * 9 + 0.6)
       + 0.005 * fbm(th * 2, v * 12, 0.5, 2);
   };
   const leg = tube(pts, 28, 64, (v, th) => { const r = prof(v) + bunch(v, th); return [r * 1.02, r * 0.96]; });
@@ -198,17 +198,19 @@ function shirtAndKnit() {
     const r = lerpRing(shirtRings, y);
     const [x, z] = se(r.a, r.b, th, 2.2);
     const w = 0.005 * Math.sin(th * 7 + y * 20) * smoothstep(1.0, 0.86, y);
-    return [x * (1 + w * 4), y, z + 0.004 + w];
+    const tuck = smoothstep(1.0, 0.89, y) * smoothstep(0.6, 1, Math.cos(th));
+    return [x * (1 + w * 4), y + 0.017 * tuck * Math.sin(th * 4), z + 0.004 + w + tuck * (0.037 + 0.007 * Math.cos(th * 13))];
   }, { closedU: true }, axisInside);
   parts.push({ name: 'shirt', raw: shirt, mat: 'Shirt', color: [0.8, 0.78, 0.74], weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.08, uvScale: 5 } });
   // a longer, worn linen undershirt below it: its hem ragged and uneven, in layers over the trousers' waist
   const under = ogrid(44, 6, (u, v) => {
     const th = u * Math.PI * 2;
-    let y = lerp(0.835, 0.93, v);
+    let y = lerp(0.793, 0.93, v);
     if (v === 0) y += 0.022 * Math.abs(Math.sin(th * 2.5 + 0.7)) + 0.012 * fbm(th * 3, 1.3, 0.2, 2) + 0.01 * (Math.sin(th * 11) > 0.6 ? 1 : 0) + 0.012 * smoothstep(0.5, 1, Math.cos(th));
     const r = lerpRing(shirtRings, Math.max(0.86, y));
     const [x, z] = se(r.a * 1.035, r.b * 1.04, th, 2.2);
-    return [x, y, z + 0.004];
+    const drape = smoothstep(0.45, 1, Math.cos(th));
+    return [x, y + drape * 0.017 * Math.sin(th * 5 + 1), z + 0.004 + drape * (0.02 + 0.006 * Math.sin(th * 11 + y * 30))];
   }, { closedU: true, thickness: 0.003 }, axisInside);
   parts.push({ name: 'undershirt', raw: under, mat: 'Trousers', colorFn: (p, n) => mix(srgb('#544A40'), srgb('#776A5A'), clamp(n[1], 0, 1) * 0.5 + 0.25 * smoothstep(0.88, 0.84, p[1])), weights: (p) => blendWeights(torsoChain, legW, (q) => smoothstep(0.96, 0.84, q[1]) * 0.3)(p), opts: { jitter: 0.12, uvScale: 5 } });
   const collar = ogrid(28, 3, (u, v) => {
@@ -243,8 +245,8 @@ export const COAT_RINGS = [
   // a heavy coat hanging loose from the shoulders: no waist, it falls straight and flares to the hem
   { y: 0.43, a: 0.29, b: 0.225, cz: -0.005, th0: 0.62 },
   { y: 0.62, a: 0.266, b: 0.208, cz: -0.002, th0: 0.57 },
-  { y: 0.8, a: 0.246, b: 0.193, cz: 0.0, th0: 0.53 },
-  { y: 0.97, a: 0.232, b: 0.18, cz: 0.0, th0: 0.5 },
+  { y: 0.8, a: 0.246, b: 0.193, cz: 0.0, th0: 0.235 },
+  { y: 0.97, a: 0.232, b: 0.18, cz: 0.0, th0: 0.34 },
   { y: 1.12, a: 0.224, b: 0.172, cz: 0.0, th0: 0.48 },
   { y: 1.28, a: 0.222, b: 0.166, cz: 0.0, th0: 0.48 },
   { y: 1.4, a: 0.226, b: 0.156, cz: -0.005, th0: 0.52 },
