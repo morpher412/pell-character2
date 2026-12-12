@@ -18,8 +18,8 @@ export const PAINTED = ['Face', 'Eye', 'Eyelids', 'Hair'];
 const lin = (hex, k) => { const c = new THREE.Color(hex); return [c.r * k, c.g * k, c.b * k]; };
 // the render lights (src/main.js, runtime/example.html): key, fill, warm bounce, hemisphere; head-local in the rest pose
 const LIGHTS = {
-  lights: [{ dir: [-1.8, 3.4, 2.6], c: lin('#ffc894', 5.0) }, { dir: [2, 1.2, 3], c: lin('#b08a6a', 0.45) }, { dir: [-0.5, 3, -3], c: lin('#9a7a5e', 2.0) }],
-  hemi: { sky: lin('#7a6250', 1.1), ground: lin('#2a1e16', 1.1) },
+  lights: [{ dir: [-1.8, 3.4, 2.6], c: lin('#ffc894', 5.0) }, { dir: [2, 1.2, 3], c: lin('#e4cebb', 0.75) }, { dir: [-0.5, 3, -3], c: lin('#9a7a5e', 2.0) }],
+  hemi: { sky: lin('#aca297', 1.1), ground: lin('#ad8972', 1.1) },
 };
 const RIM_LIGHT = { dir: [1.6, 1.6, -3.4], c: lin('#4fd1c5', 0.3) };
 // the light in the bust paintings (head-local): from the upper left, further to his right side than the render's key
@@ -178,10 +178,11 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
       // shade; under the brows and the nose the own normals face down so far that the de-lit colour there would have
       // to be brighter than white (clipped: dark slabs under the brows)
       {
-        const P = geo.attributes.position.array, N = geo.attributes.normal.array, k = 0.45;
+        const P = geo.attributes.position.array, N = geo.attributes.normal.array;
         for (let i = 0; i < P.length; i += 3) {
           const l = toLocal([P[i], P[i + 1], P[i + 2]]);
-          const r = [l[0] / 0.075, l[1] / 0.1, (l[2] + 0.02) / 0.09], rl = Math.hypot(...r) || 1;
+          const k = 0.53;
+          const r = [l[0] / 0.075, Math.max(-0.032, l[1]) / 0.1, (l[2] + 0.02) / 0.09], rl = Math.hypot(...r) || 1;
           const n = [N[i] * (1 - k) + (r[0] / rl) * k, N[i + 1] * (1 - k) + (r[1] / rl) * k, N[i + 2] * (1 - k) + (r[2] / rl) * k], nl = Math.hypot(...n) || 1;
           N[i] = n[0] / nl; N[i + 1] = n[1] / nl; N[i + 2] = n[2] / nl;
         }

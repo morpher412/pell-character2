@@ -56,10 +56,10 @@
     const backFill = new THREE.DirectionalLight('#9a7a5e', 2.0);
     backFill.position.set(-0.5, 3, -3);
     scene.add(backFill);
-    const fill = new THREE.DirectionalLight('#b08a6a', 0.45);
+    const fill = new THREE.DirectionalLight('#e4cebb', 0.75);
     fill.position.set(2, 1.2, 3);
     scene.add(fill);
-    scene.add(new THREE.HemisphereLight('#7a6250', '#2a1e16', 1.1));
+    scene.add(new THREE.HemisphereLight('#aca297', '#ad8972', 1.1));
     const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#141210', roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;

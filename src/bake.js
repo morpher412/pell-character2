@@ -144,9 +144,8 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
       }
     });
   }
-  // the filled skin gets the painting's own fine texture (pores, strokes; its value over its blur), mirrored in from
-  // the painted skin beside it on the same row, so the projection does not end in a smooth, paler patch. Strong
-  // features (scar, wrinkles, eyes) are left out of the copy.
+  // Transfer only fine skin grain. Translate whole patches in cylindrical UV space
+  // so each brushstroke keeps its direction as it crosses the temple.
   {
     const Lm = new Float32Array(T);
     for (let k = 0; k < T; k++) Lm[k] = 0.3 * LUT[d[k * 4]] + 0.55 * LUT[d[k * 4 + 1]] + 0.15 * LUT[d[k * 4 + 2]];
@@ -159,32 +158,17 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
     const r = Math.round(SW / 200), ones = new Float32Array(T).map((_, k) => (tR[k] >= 0 ? 1 : 0)), Nb = box(ones, r);
     const LbS = box(Lm.map((x, k) => (tR[k] >= 0 ? x : 0)), r);
     const hp = (k) => { const m = LbS[k] / Math.max(Nb[k], 1); const h = Lm[k] / Math.max(m, 1e-4); return h > 1.3 || h < 0.72 ? 1 : h; };
-    const span = Math.round(SW / 30), done = new Uint8Array(T), M = new Float32Array(T).fill(1);
-    // (the painted skin's extent per row and per column, smoothed so the mirror does not shear into streaks)
-    const ext = (n, len, at) => {
-      const a = new Float32Array(n).fill(-1), b = new Float32Array(n).fill(-1);
-      for (let i = 0; i < n; i++) for (let j = 0; j < len; j++) if (CORE[at(i, j)]) { if (a[i] < 0) a[i] = j; b[i] = j; }
-      const sm = (q) => q.map((_, i) => { let acc = 0, c = 0; for (let o = -12; o <= 12; o++) if (q[i + o] >= 0) { acc += q[i + o]; c++; } return q[i] < 0 || !c ? -1 : acc / c; });
-      return [sm(a), sm(b)];
-    };
-    const mirror = (n, len, at, A, B) => {
-      for (let i = 0; i < n; i++) {
-        const j0 = Math.round(A[i]), j1 = Math.round(B[i]);
-        if (j0 < 0 || j1 - j0 < span * 2) continue;
-        for (let j = 0; j < len; j++) {
-          const k = at(i, j);
-          if (done[k] || FW[k] < 0.02) continue;
-          const sj = j < j0 ? j0 + ((j0 - j) % span) : j > j1 ? j1 - ((j - j1) % span) : -1;
-          if (sj < 0 || !CORE[at(i, sj)]) continue;
-          M[k] = 1 + (hp(at(i, sj)) - 1) * Math.min(1, FW[k] * 1.2); done[k] = 1;
-        }
+    const span = Math.round(SW / 24);
+    for (let k = 0; k < T; k++) {
+      if (FW[k] < 0.02) continue;
+      const step = k % SW < SW / 2 ? span : -span;
+      for (const offset of [step, 2 * step, 3 * step, span * SW, -span * SW]) {
+        if (!CORE[k + offset]) continue;
+        const grain = 1 + (hp(k + offset) - 1) * FW[k];
+        for (let ch = 0; ch < 3; ch++) d[k * 4 + ch] = l2s(LUT[d[k * 4 + ch]] * grain);
+        break;
       }
-    };
-    const row = (y, x) => x + y * SW, col = (x, y) => x + y * SW;
-    mirror(SH, SW, row, ...ext(SH, SW, row));
-    // (above and below the painted skin, the forehead under the hairline and the neck: mirrored down the columns)
-    mirror(SW, SH, col, ...ext(SW, SH, col));
-    for (let k = 0; k < T; k++) if (done[k]) for (let ch = 0; ch < 3; ch++) d[k * 4 + ch] = l2s(LUT[d[k * 4 + ch]] * M[k]);
+    }
   }
   // grow the baked island a few texels so filtering never reaches the unbaked paint
   for (let it = 0; it < 4; it++) {

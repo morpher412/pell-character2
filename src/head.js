@@ -27,7 +27,7 @@ export const mouthY = (x) => {
 };
 export const EYE = { x: 0.032, y: 0.013, z: 0.065, r: 0.0124 };
 // lid edges (elevation in radians from the eye's horizontal): narrowed with amusement, iris clearly visible
-export const LID_OPEN = { up: 0.17, lo: -0.5 };
+export const LID_OPEN = { up: 0.15, lo: -0.395 };
 export const EYE_AZ = 1.12; // half-width of the eye opening (radians round the eyeball)
 // per-eye shift of the opening (as painted in the bust: his left eye (+x) sits a little lower in its lids)
 export const LID_DY = (s) => (s > 0 ? -0.05 : 0.03);
@@ -347,17 +347,22 @@ const eyeCenter = (s) => [HC[0] + s * EYE.x * HS, HC[1] + EYE.y * HS, HC[2] + EY
 export function buildEye(s) {
   // sphere with pole on +Z so iris rings are concentric
   const r = EYE.r * HS, c = eyeCenter(s);
-  const g = grid(28, 18, (u, v) => {
-    const th = v * Math.PI, ph = u * Math.PI * 2;
+  const g = grid(48, 34, (u, v) => {
+    const th = v * (0.94 + (Math.PI - 0.94) * v), ph = u * Math.PI * 2;
     return [c[0] + r * Math.sin(th) * Math.cos(ph), c[1] + r * Math.sin(th) * Math.sin(ph), c[2] + r * Math.cos(th)];
   }, { closedU: true });
   orient(g, () => c);
   const color = (p) => {
     const dz = (p[2] - c[2]) / r;
     const ang = Math.acos(clamp(dz, -1, 1));
-    if (ang < 0.2) return C.pupil;
-    if (ang < 0.56) return mix(mix(C.iris, srgb('#9A7E66'), smoothstep(0.24, 0.45, ang) * 0.8), srgb('#3A2C24'), smoothstep(0.47, 0.56, ang) * 0.8);
-    return C.eyeWhite;
+    const x = (p[0] - c[0]) / r, y = (p[1] - c[1]) / r;
+    const spokes = Math.sin(19 * Math.atan2(y, x) + 3 * ang);
+    const iris = scale3(C.iris, (0.55 + 0.13 * spokes) * smoothstep(0.53, 0.35, ang));
+    const ring = mix(C.pupil, iris, smoothstep(0.18, 0.26, ang));
+    const globe = mix(ring, scale3(C.eyeWhite, 0.39), smoothstep(0.49, 0.56, ang));
+    const shade = 0.38 + 0.62 * smoothstep(0.12, -0.22, y);
+    const glint = smoothstep(0.088, 0.015, Math.hypot(x + 0.14, y - 0.013)) * smoothstep(0.8, 1, dz);
+    return mix(scale3(globe, shade), srgb('#e8ede7'), glint);
   };
   return { raw: g, color, center: c };
 }

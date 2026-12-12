@@ -16,7 +16,7 @@ renderer.setPixelRatio(1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.45;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -36,8 +36,8 @@ scene.add(rim);
 const rim2 = new THREE.DirectionalLight('#3aa6a0', 0.0);
 rim2.position.set(-2.0, 1.5, -2.5);
 scene.add(rim2);
-scene.add(new THREE.HemisphereLight('#7a6250', '#2a1e16', 1.1));
-const fill = new THREE.DirectionalLight('#b08a6a', 0.45);
+scene.add(new THREE.HemisphereLight('#aca297', '#ad8972', 1.1));
+const fill = new THREE.DirectionalLight('#e4cebb', 0.75);
 fill.position.set(2, 1.2, 3);
 scene.add(fill);
 const backFill = new THREE.DirectionalLight('#9a7a5e', 2.0); // warm bounce so the back still reads (no teal flood)
