@@ -461,19 +461,19 @@ export function buildHair() {
   // Long outer wisps merge with the swept hair above the temples.
   for (const side of [-1, 1]) {
     for (let j = 0; j < 46; j++) {
-      const v = j / 45, phase = R(0, 6), length = R(0.031, 0.052);
+      const v = j / 45, phase = R(0, 6), length = R(0.027, 0.054) - 0.009 * v ** 3;
       const pts = [];
       for (let k = 0; k <= 12; k++) {
         const t = k / 12;
         const y = 0.034 - length * t;
-        const z = 0.014 + 0.021 * v + 0.006 * Math.cos(t * 4.6) + 0.002 * Math.sin(phase + 6 * t);
+        const z = 0.014 + 0.022 * v + 0.009 * Math.cos(t * 4.6) + 0.004 * Math.sin(phase + 6 * t);
         const x = surfDist(head, [0, y, z], [side, 0, 0]);
         const rise = 0.001 + (0.013 + 0.003 * Math.cos(phase)) * (1 - t) ** 2;
         pts.push([side * (x + rise), y, z]);
       }
       const brown = mix(COL.dark, COL.mid, rnd());
-      strand(pts, { w: R(0.0006, 0.0031), h: 0.0003, K: 12, taper: R(0.22, 0.58), proj: 0.22,
-        col: mix(brown, COL.silver, side < 0 ? R(0.02, 0.58) : R(0, 0.14)), tip: 0.66 });
+      strand(pts, { w: R(0.00034, 0.0021), h: 0.0002, K: 12, taper: R(0.08, 0.31), proj: 0.22,
+        col: mix(brown, COL.silver, side < 0 ? R(0.01, 0.41) : R(0.04, 0.28)), tip: 1.08 });
     }
   }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette

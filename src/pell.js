@@ -212,7 +212,11 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
         tint: (l) => {
           const coverage = earMask(l);
           const side = sm(0.028, 0.067, l[0]) * sm(0.055, 0.017, l[1]) * sm(-0.11, -0.058, l[1]);
-          const lift = side * (1 + coverage * 0.86);
+          // Carry the cheek tone down to the corner of the jaw, fading
+          // out before the beard, ear and underside of the chin.
+          const jaw = sm(0.022, 0.052, l[0]) * sm(-0.104, -0.078, l[1]) * sm(-0.014, -0.059, l[1])
+            * sm(-0.012, 0.022, l[2]) * (1 - coverage);
+          const lift = side * (1 + coverage * 0.86) + 0.66 * jaw;
           const tone = [1 + 0.56 * lift, 1 + 0.68 * lift, 1 + 0.75 * lift];
           if (!coverage) return tone;
           const [u, v] = earLocal(l);
