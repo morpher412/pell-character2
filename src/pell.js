@@ -124,11 +124,12 @@ function relightHair(g, mass = 0.65) {
     const crest = sm(0.089, 0.117, Math.hypot(l[0], (l[1] - 0.034) * 0.97, (l[2] + 0.016) * 0.81));
     const edge = crest * sm(-0.09, -0.005, l[2]) * sm(-0.046, 0.026, l[1]) * mass;
     const amber = sm(-0.008, -0.092, l[0]) * edge;
+    const tips = sm(-0.094, -0.125, l[0]) * sm(-0.082, -0.018, l[2]) * sm(-0.027, 0.04, l[1]) * mass;
     const blue = sm(0.04, 0.093, l[0]) * edge;
     const glint = sm(0.006, 0.095, C[i]) * (0.65 + 0.35 * Math.sin(170 * l[1] + 80 * l[2]));
     for (let ch = 0; ch < 3; ch++) {
       const light = t * warm[ch] + far * bounce[ch] * mass;
-      const reflection = amber * [0.32, 0.15, 0.048][ch] + blue * [0.012, 0.058, 0.091][ch];
+      const reflection = amber * [0.29, 0.13, 0.041][ch] + tips * [0.9, 0.36, 0.062][ch] + blue * [0.012, 0.058, 0.091][ch];
       C[i + ch] = GAIN[ch] * (C[i + ch] * light + glint * reflection) / Math.max(E[ch] * f, 1e-3);
     }
   }

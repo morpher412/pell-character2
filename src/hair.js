@@ -513,13 +513,21 @@ export function buildHair() {
     ].map(([x,y,z], k) => {
       const t = k / 6;
       return new Vector3(x * 0.001 + 0.011 * v * t + bend * Math.sin(5 * t),
-        y * 0.001 + (0.012 - 0.028 * v) * Math.sin(2.2 * t) + bend,
-        z * 0.001 + 0.026 * v * t + bend);
+        y * 0.001 + (0.012 - 0.023 * v) * Math.sin(2.2 * t) + bend,
+        z * 0.001 + 0.019 * v * t + bend);
     })).getSpacedPoints(18).map((p) => p.toArray());
     const tint = mix(COL.dark, COL.grey, R(0.01, 0.56));
     strand(path, { w: R(0.00035, 0.0025), h: 0.0003, K: 17, col: tint, root: 0.62, tip: 0.82,
       from: R(0, 0.24), to: R(0.64, 1), proj: 0.22, taper: 0.28 });
   }
+  // The sun catches broken tips on the outer turns, above the grey.
+  sweep([[-67,69,61],[-87,59,58],[-101,56,46],[-120,67,37],[-126,81,30]], 6, COL.mid, COL.gold);
+  sweep([[-72,44,47],[-91,36,41],[-107,37,29],[-124,49,11],[-131,48,-1]], 8, COL.dark, COL.gold);
+  sweep([[-85,34,21],[-103,28,14],[-121,32,2],[-132,44,8]], 5, COL.mid, COL.blond);
+  sweep([[-79,87,45],[-99,83,54],[-111,89,52],[-117,101,39],[-112,110,27]], 6, COL.mid, COL.gold);
+  sweep([[-98,30,-25],[-112,14,-43],[-113,-6,-45],[-101,-25,-46],[-100,-43,-53],[-116,-53,-58],[-131,-45,-64]], 16, COL.dark, COL.warm);
+  sweep([[-92,12,-22],[-105,-10,-34],[-98,-38,-37],[-99,-56,-39],[-116,-63,-47],[-130,-58,-64]], 9, COL.mid, COL.blond);
+  sweep([[-83,8,-21],[-89,-17,-28],[-92,-41,-32],[-83,-66,-43],[-90,-81,-55],[-104,-81,-63]], 18, COL.deep, COL.warm);
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
