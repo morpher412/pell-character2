@@ -371,7 +371,7 @@ export function buildEye(s) {
 export function buildLids(s, closed) {
   const r = EYE.r * HS * 1.06, c = eyeCenter(s), AZ = EYE_AZ * 1.2;
   const lid = (from, to) =>
-    grid(20, 8, (u, v) => {
+    grid(28, 16, (u, v) => {
       const ph = lerp(-AZ, AZ, u) * s; // horizontal angle from forward
       const o = clamp((ph * s / EYE_AZ + 1) / 2, 0, 1);
       const el = lerp(from, to(o), v);
@@ -393,10 +393,12 @@ export function lidColor(center, r) {
     const q = [p[0] - center[0], p[1] - center[1], p[2] - center[2]];
     const el = Math.asin(clamp(q[1] / r, -1, 1));
     const o = clamp((Math.atan2(Math.abs(q[0]), q[2]) * Math.sign(q[0] * (center[0] > 0 ? 1 : -1)) / EYE_AZ + 1) / 2, 0, 1);
-    // lash line along the lower edge of the upper lid
-    const lash = smoothstep(0.12, 0.0, el - (lowerEl(o) + 0.05)) * 0.0 + smoothstep(0.1, 0.02, el - Math.min(el, 9));
-    const base = scale3(C.skin, 1.2);
-    return mix(base, srgb('#24160E'), clamp(lash, 0, 1) * 0);
+    // The colour follows the open mesh through the blink morph.
+    const s = Math.sign(center[0]);
+    const edge = el - upperEl(o, undefined, s) - 0.06;
+    const lash = smoothstep(0.1, 0.01, Math.abs(edge));
+    const base = mix(C.skinDark, C.skin, 0.4 * smoothstep(0.5, 0, Math.abs(o - 0.5)));
+    return mix(scale3(base, 0.61), srgb('#28160f'), lash);
   };
 }
 

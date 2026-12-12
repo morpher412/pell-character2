@@ -314,7 +314,7 @@ function coat() {
   // The collar folds over the lapel, leaving a notch above the sun.
   for (const side of [-1, 1]) {
     const collarTip = ogrid(10, 12, (u, v) => {
-      const edge = mix([0.087, 1.425, 0.189], [0.196, 1.453, 0.159], u);
+      const edge = mix([0.087, 1.435, 0.182], [0.19, 1.446, 0.15], u);
       const neck = mix([0.085, 1.52, 0.069], [0.127, 1.556, 0.008], u);
       const [x, y, z] = mix(edge, neck, v);
       return [side * x, y, z + 0.023 * Math.sin(v * Math.PI) + 0.006 * Math.sin(u * Math.PI)];
@@ -373,10 +373,10 @@ function coat() {
 
   // flap patch pockets at both hips
   for (const side of [1, -1]) {
-    const thC = 1.02, thW = 0.3;
+    const thC = 0.89, thW = 0.62;
     const sth = (th) => (side < 0 ? Math.PI * 2 - th : th);
-    const pocket = ogrid(8, 8, (u, v) => coatPoint(sth(thC + (u - 0.5) * thW), lerp(0.68, 0.87, v), 0.007 + 0.004 * Math.sin(u * Math.PI)), { thickness: 0.006 }, axisInside);
-    const flap = ogrid(8, 3, (u, v) => coatPoint(sth(thC + (u - 0.5) * (thW + 0.04)), lerp(0.85, 0.9, v), 0.016 - 0.004 * v), { thickness: 0.006 }, axisInside);
+    const pocket = ogrid(8, 8, (u, v) => coatPoint(sth(thC + (u - 0.5) * thW), lerp(0.648, 0.875, v), 0.009 + 0.018 * Math.sin(u * Math.PI)), { thickness: 0.006 }, axisInside);
+    const flap = ogrid(8, 3, (u, v) => coatPoint(sth(thC + (u - 0.5) * (thW + 0.04)), lerp(0.814, 0.901, v) + 0.018 * u, 0.021 + 0.018 * Math.sin(u * Math.PI) - 0.011 * v), { thickness: 0.006 }, axisInside);
     const pc = (p, n) => mix(coatColor(p, n), C.grime, 0.35);
     parts.push({ name: 'pocket' + side, raw: pocket, mat: 'Coat', colorFn: pc, weights: skirtW, opts: { jitter: 0.2, uvScale: 2.4 } });
     parts.push({ name: 'pocketFlap' + side, raw: flap, mat: 'Coat', colorFn: pc, weights: skirtW, opts: { jitter: 0.2, uvScale: 2.4 } });
@@ -478,7 +478,8 @@ function scarf() {
 // ---------------- satchel, strap, brooch ----------------
 function strapFrame(fr, u) {
   const f = fr(u);
-  const out = new THREE.Vector3(f.p.x, 0, f.p.z).normalize();
+  const roll = smoothstep(-0.17, -0.29, f.p.x);
+  const out = new THREE.Vector3(f.p.x, 0, f.p.z * (1 - 0.78 * roll)).normalize();
   out.sub(f.T.clone().multiplyScalar(out.dot(f.T))).normalize();
   const side = new THREE.Vector3().crossVectors(f.T, out).normalize();
   return { ...f, out, side };
@@ -530,10 +531,10 @@ function gear() {
   parts.push({ name: 'satchelBuckle', raw: bkRaw, mat: 'Brass', color: C.brass, weights: bagW, opts: { sdf: buckleF, facet: 0.3, jitter: 0.05, uvScale: 10 } });
 
   // strap: from his left shoulder diagonally across the chest to the bag, and around the back
-  const front = [[0.13, 1.5, -0.005], [0.118, 1.45, 0.162], [0.07, 1.36, 0.2], [-0.01, 1.22, 0.182], [-0.1, 1.08, 0.172], [-0.2, 0.99, 0.14], [-0.29, 0.93, 0.07], [-0.33, 0.9, 0.06]];
-  const back = [[0.13, 1.5, -0.005], [0.12, 1.43, -0.13], [0.04, 1.28, -0.172], [-0.08, 1.12, -0.17], [-0.21, 1.0, -0.15], [-0.3, 0.93, -0.15], [-0.33, 0.9, -0.15]];
+  const front = [[0.13, 1.5, -0.005], [0.121, 1.49, 0.145], [0.118, 1.45, 0.19], [0.07, 1.36, 0.2], [-0.01, 1.22, 0.182], [-0.1, 1.08, 0.172], [-0.2, 0.99, 0.14], [-0.29, 0.93, 0.07], [-0.33, 0.9, 0.06]];
+  const back = [[0.13, 1.5, -0.005], [0.12, 1.43, -0.13], [0.04, 1.28, -0.172], [-0.08, 1.12, -0.17], [-0.21, 1.0, -0.16], [-0.29, 0.961, -0.15], [-0.33, 0.9, -0.15]];
   const strapW = (p) => (p[1] < 1.0 ? [['Hips', 0.8], ['Spine', 0.2]] : torsoW(p));
-  for (const path of [front, back]) parts.push({ name: 'strap', raw: sweepBand(path, 0.036, 0.0065), mat: 'Leather', colorFn: (p, n) => mix(C.strap, srgb('#7A5A3A'), clamp(n[1], 0, 1) * 0.3), weights: strapW, opts: { jitter: 0.1, uvScale: 6 } });
+  for (const path of [front, back]) parts.push({ name: 'strap', raw: sweepBand(path, 0.036, 0.0065), mat: 'Leather', colorFn: (p, n) => mix(C.strap, srgb('#97734d'), 0.26 * clamp(n[1] + noise3(p[0] * 45, p[1] * 38, p[2] * 24), 0, 1)), weights: strapW, opts: { jitter: 0.1, uvScale: 6 } });
   {
     // brass slider buckle on the chest
     const f = strapFrame(curveFrame(front), 0.33);

@@ -163,9 +163,9 @@ export function makeTextures() {
   // leather: mottled, scuffs
   T.leather = canvasTex(512, (ctx, s) => {
     const r = rng(67); fill(ctx, s, 0.85);
-    patches(ctx, s, r, { count: 300, size: 30, light: 1.05, dark: 0.65, alpha: 0.25 });
+    patches(ctx, s, r, { count: 490, size: 34, light: 1.05, dark: 0.48, alpha: 0.48 });
     strokes(ctx, s, r, { count: 700, len: 22, width: 12, light: 1.0, dark: 0.6, alpha: 0.2 });
-    strokes(ctx, s, r, { count: 260, len: 14, width: 2, light: 1.0, dark: 1.0, alpha: 0.25 }); // light scratches
+    strokes(ctx, s, r, { count: 520, len: 21, width: 2, light: 1.0, dark: 1.0, alpha: 0.55 }); // light scratches
   });
   // hair: a strip of fine strands for the hair ribbons, u across (opaque in the middle, parting into single strands
   // toward both edges: alpha-tested, so a lock's edge breaks up into hairs), v along the hair. Near-white: the
