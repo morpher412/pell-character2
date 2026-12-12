@@ -192,9 +192,9 @@ export function buildHair() {
     for (let i = 0; i < n; i++) {
       const o = n === 1 ? 0 : i / (n - 1) - 0.5, ow = R(-0.15, 0.15), oo = R(-0.3, 0.3);
       // (ribbons wider than the old tubes, their cut-out edges part into hairs; of uneven width)
-      const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = (n === 1 ? w : w * R(0.45, 0.9)) * 1.8;
+      const to = i === 0 ? 1 : R(0.72, 0.95), from = i === 0 ? 0 : R(0.12, 0.3), ww = (n === 1 ? w : w * R(0.45, 0.9)) * 1.48;
       strand(pts, {
-        w: ww, h: Math.min(h, ww * 0.3), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(18 * (to - from))), gold, tip, root, grow,
+        w: ww, h: Math.min(h, ww * 0.3), col: i === 0 ? col : rnd() < grey ? greyed(col, R(0.6, 0.9)) : mix(col, COL.warm, R(-0.1, 0.25)), from, to, K: Math.max(6, Math.round(24 * (to - from))), gold, tip, root, grow,
         off: (t) => [w * (o * 0.5 + ow) * 0.6 + w * (o * spread + ow) * smoothstep(0.3, 1, t), h * oo * smoothstep(0.2, 1, t)],
       });
     }
@@ -239,7 +239,7 @@ export function buildHair() {
     // head; on his right this is the grey streak
     const temple = p[0] < -0.045 && p[1] > -0.005 && p[1] < 0.1 && p[2] > -0.05;
     const streak = temple && p[1] > 0.03 && p[1] < 0.088 && p[2] > -0.035;
-    // his left temple, the far side in the bust: thick hair falling down beside the face over the ear to the jaw
+    // his left temple, the far side in the bust: swept over and behind the ear with a little lift
     const farT = p[0] > 0.04 && p[1] > -0.005 && p[1] < 0.095 && p[2] > -0.05;
     // the front hairline on his left: swept out and back over the top corner of the forehead and the temple
     const sweepL = edge && p[0] > -0.004 && p[0] <= 0.05 && p[2] > 0.0 && p[1] > 0.04;
@@ -247,7 +247,7 @@ export function buildHair() {
     const sgn = p[0] < 0.012 ? -1 : 1;
     let v0, H, grav, stiff, L;
     if (farT) {
-      v0 = [0.15, lerp(-0.2, -0.7, smoothstep(0.02, 0.08, p[1])), -0.8]; H = R(0.01, 0.018); grav = R(16, 24); stiff = 0.06; L = R(0.12, 0.17);
+      v0 = [0.08, lerp(0.52, 0.19, smoothstep(0.02, 0.08, p[1])), -1]; H = R(0.008, 0.015); grav = R(10, 16); stiff = 0.09; L = R(0.085, 0.135);
     } else if (sweepL) {
       v0 = norm([R(0.6, 0.9), R(0.2, 0.45), -0.5]); H = R(0.008, 0.014); grav = R(6, 10); stiff = 0.08; L = R(0.1, 0.15);
     } else if (temple) {
@@ -261,11 +261,11 @@ export function buildHair() {
       L = edge ? R(0.11, 0.17) : R(0.13, 0.22) * lerp(1, 0.85, back);
     }
     // behind and below the ears the mane stands off the head, in S-waves, the ends curling out
-    const fl = R(0.026, 0.05), curl = R(0.006, 0.016) + R(0.014, 0.03) * Math.max(side, back);
+    const fl = R(0.014, 0.033), curl = R(0.006, 0.016) + R(0.007, 0.018) * Math.max(side, back);
     const arc = !temple && !sweepL && rnd() < 0.5 ? R(0.008, 0.016) * Math.max(top, front * 0.7) * (1 - back) : 0;
-    const yEnd = R(-0.14, -0.105) - 0.012 * back;
+    const yEnd = R(-0.087, -0.062) - 0.022 * back;
     const path = trace(d, v0, {
-      L, yEnd, grav, stiff, drift: sweepL ? 0 : 0.8 * sgn * top, ear: p[0] < 0 || !farT,
+      L, yEnd, grav, stiff, drift: sweepL ? 0 : 0.8 * sgn * top,
       lift: (u, dd, s) => 0.0015 + H * (1 - Math.exp(-s / 0.022)) + fl * flare(dd) + curl * smoothstep(0.7, 1, u) ** 2 + arc * Math.sin(Math.PI * Math.min(1, u * 1.6)),
     });
     if (!path) continue;
@@ -277,7 +277,7 @@ export function buildHair() {
     // salt and pepper: single grey strands through the sides (more on his right), a few on top
     const grey = streak ? 0.3 : side * (p[0] < 0 ? 0.2 : 0.14) + 0.03 + (temple ? 0.2 : 0);
     clump(pts, {
-      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front) * (farT ? 1.45 : 1), h: R(0.006, 0.009) * (streak ? 0.6 : 1), n: streak || farT || rnd() < 0.35 ? 3 : 2, col, grey,
+      w: (edge ? R(0.008, 0.012) : R(0.011, 0.016)) * (1 + 0.3 * front) * (farT ? 1.05 : 1), h: R(0.006, 0.009) * (streak ? 0.6 : 1), n: streak || farT || rnd() < 0.35 ? 3 : 2, col, grey,
       gold: streak ? 0 : rnd() < (d[0] < -0.2 ? 0.55 : 0.25) ? R(0.5, 0.9) : 0, tip: streak ? 1.05 : 1.15, root: edge ? 0.75 : 0.55,
       grow: 0.3 * flare(norm(sub(pts[pts.length - 1], CC))),
     });
@@ -348,9 +348,19 @@ export function buildHair() {
     }
   }
   sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,90], [-51,43,76], [-69,49,47], [-89,43,32]], 15, COL.deep, COL.warm);
-  sweep([[-42,51,68], [-57,39,55], [-74,29,39], [-88,22,14], [-97,29,-18], [-103,20,-49]], 19, mix(COL.dark, COL.grey, 0.67), srgb('#cbb7a0'));
+  sweep([[-51,30,49], [-64,26,46], [-80,31,39], [-91,42,14], [-96,36,-19], [-94,19,-58]], 12, mix(COL.dark, COL.grey, 0.48), srgb('#cbb7a0'));
   sweep([[-14,101,66], [-42,95,77], [-65,76,65], [-87,63,37], [-98,67,5], [-107,54,-30]], 21, COL.dark, COL.gold);
   sweep([[16,90,66], [4,115,78], [-18,128,61], [-47,117,54], [-77,103,36], [-92,109,5]], 18, COL.mid, COL.blond);
+
+  // Tuck the bottom of the waves toward the nape. Keep the side silhouette
+  // off the jaw even where a long wave curls forward again.
+  for (let i = 0; i < P.length; i += 3) {
+    const low = smoothstep(0.015, -0.085, P[i + 1]);
+    const side = smoothstep(0.046, 0.096, Math.abs(P[i]));
+    P[i] *= 1 - 0.18 * side * low;
+    P[i + 1] += 0.017 * side * low;
+    P[i + 2] -= 0.032 * side * low;
+  }
 
   // occlusion: hair lying further out close by shades what is under it, so the gaps and the inside of the mane are
   // dark as painted and only the outer locks catch the light
@@ -390,7 +400,7 @@ export function buildHair() {
     for (let v = 0; v < P.length / 3; v++) {
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
       const keep = Math.max(
-        smoothstep(-0.035, -0.05, x) * smoothstep(-0.005, 0.01, y) * smoothstep(0.058, 0.045, y) * smoothstep(-0.075, -0.05, z),
+        smoothstep(-0.035, -0.05, x) * smoothstep(-0.005, 0.01, y) * smoothstep(0.062, 0.039, y) * smoothstep(0.025, 0.005, Math.abs(y - 0.024 - 0.018 * Math.cos(z * 50))) * smoothstep(-0.075, -0.05, z),
         0.6 * smoothstep(0.055, 0.07, Math.abs(x)) * smoothstep(0.04, 0.015, y),
       );
       const c = [CO[v * 3], CO[v * 3 + 1], CO[v * 3 + 2]], mx = Math.max(...c), sat = mx > 0 ? (mx - Math.min(...c)) / mx : 0;
