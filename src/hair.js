@@ -140,7 +140,7 @@ export function buildHair() {
       if (k) acc += Math.hypot(...sub(cen[k], cen[k - 1]));
       const [, nr, bn] = frame[k];
       // full width a little after the root, tapering to a fine point
-      const prof = Math.min(1, (from > 0 ? 0 : 0.3) + u * (from > 0 ? 4 : 7)) * (1 - 0.92 * Math.pow(smoothstep(taper, 1, u), 1.3)) * (1 + grow * smoothstep(0.2, 0.7, t));
+      const prof = Math.min(1, (from > 0 ? 0 : 0.04) + u * (from > 0 ? 4 : 6)) * (1 - 0.92 * Math.pow(smoothstep(taper, 1, u), 1.3)) * (1 + grow * smoothstep(0.2, 0.7, t));
       for (let m = 0; m < 3; m++) {
         const cx = m - 1, sy = m === 1 ? 1 : 0;
         const q = add(add(cen[k], scl(bn, cx * w * 0.5 * prof)), scl(nr, sy * h * 0.5 * Math.min(1, prof * 1.4)));
@@ -426,6 +426,20 @@ export function buildHair() {
     strand(halo, { w: R(0.0003, 0.0011), h: 0.0002, K: 25, gold: 0.5, col: mix(COL.mid, COL.blond, R(0.1, 0.67)),
       off: (u) => [t * 0.012 + 0.004 * Math.sin(u * 12 + j), h * Math.sin(u * 11 + j) - 0.003], from: R(0, 0.32), to: R(0.6, 1), proj: 0.18 });
   }
+  // Fine hairs emerge at the actual skin surface ahead of the thicker
+  // locks. The main comb uses an expanded head to clear the ears.
+  for (let i = 0; i < 260; i++) {
+    const az = R(-1.18, 1.18), side = az < 0.1 ? -1 : 1;
+    const dir = [Math.sin(az), 0, Math.cos(az)];
+    const y = 0.067 - 0.054 * smoothstep(0.22, 1.24, Math.abs(az)) + R(-0.008, 0.009);
+    const p = add([0, y, CC[2]], scl(dir, surfDist(head, [0, y, CC[2]], dir)));
+    const d = norm(sub(p, CC)), lift = Math.hypot(...sub(p, CC)) - surfR(d);
+    const path = trace(d, [0.5 * side, R(0.38, 1), -0.85], { L: R(0.018, 0.04), yEnd: -0.05, grav: 0,
+      lift: (u) => lerp(lift, 0.01, smoothstep(0, 0.85, u)) }, 8);
+    if (!path) continue;
+    strand(path.pts, { w: R(0.00024, 0.00092), h: 0.0001, K: 7, col: mix(COL.dark, COL.mid, rnd()),
+      root: 1.2, span: 0.28, taper: 0.52, proj: 0 });
+  }
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {
@@ -475,14 +489,14 @@ export function buildHair() {
       const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
       const temple = smoothstep(-0.032, -0.062, x) * smoothstep(-0.071, -0.008, z);
       const height = 0.029 + 0.021 * smoothstep(0.035, 0.075, z) + 0.012 * Math.sin(75 * z + x * 42);
-      const keep = Math.max(temple * smoothstep(0.057, 0.004, Math.abs(y - height)),
+      const keep = Math.max(temple * smoothstep(0.043, 0.005, Math.abs(y - height)),
         0.48 * smoothstep(0.055, 0.07, Math.abs(x)) * smoothstep(0.04, 0.015, y));
       const c = [CO[v * 3], CO[v * 3 + 1], CO[v * 3 + 2]], mx = Math.max(...c), sat = mx > 0 ? (mx - Math.min(...c)) / mx : 0;
       // (saturation of the linear colours: the mane's browns are above 0.6, the greys below 0.45)
       const t = (1 - keep) * smoothstep(0.62, 0.45, sat);
       const b = mix(c, scl(COL.mid, lum(c) / LM), t);
-      const silver = scl(COL.silver, 0.48 + 0.52 * lum(c) / LM);
-      const variation = 0.7 + 0.3 * Math.sin(UV[v * 2 + 1] * 13);
+      const silver = scl(COL.silver, 0.18 + 0.7 * lum(c) / LM);
+      const variation = 0.52 + 0.42 * Math.sin(UV[v * 2 + 1] * 13);
       const amount = keep * temple * variation * smoothstep(0.095, 0.063, y);
       for (let a = 0; a < 3; a++) CO[v * 3 + a] = lerp(b[a], silver[a], amount);
     }
