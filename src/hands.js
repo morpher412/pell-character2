@@ -57,7 +57,9 @@ export function buildHand() {
     c = mix(c, C.skinLight, smoothstep(0.0, -0.012, q[1]) * 0.15);
     c = mix(c, C.skinDark, smoothstep(0.004, 0.0, Math.abs(fingerGap(q))) * 0.4);
     const lum = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15;
-    return mix(c, [lum, lum, lum], 0.05);
+    const tone = mix(c, [lum, lum, lum], 0.19);
+    const sun = fbm(q[0] * 85, q[1] * 140, q[2] * 220, 3);
+    return tone.map((channel) => channel * (0.67 + 0.31 * sun));
   };
   function fingerGap(q) {
     // distance-ish to the nearest gap between finger bases (z between the fingers)

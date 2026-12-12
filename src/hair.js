@@ -338,18 +338,19 @@ export function buildHair() {
     const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p).multiplyScalar(0.001)));
     const pts = curve.getSpacedPoints(48).map((p) => p.toArray());
     const w = width * 0.001;
-    strand(pts, { w, h: 0.003, col: base, K: 32, taper: 0.52, proj: 0.15 });
+    strand(pts, { w, h: 0.003, col: base, K: 32, taper: 0.26, proj: 0.5 });
     for (let i = -5; i <= 5; i++) {
-      const offset = i * w / 12, phase = R(0, 6);
-      const c = mix(base, light, R(0.16, 1) * (i % 2 ? 0.85 : 0.25));
-      strand(pts, { w: R(0.0006, 0.0026), h: 0.0004, K: 30, col: c, root: 0.38, tip: 1.1, proj: 0,
-        off: (t) => [offset * (1 - 0.55 * t) + 0.0016 * Math.sin(phase + t * 7), 0.002 + 0.001 * Math.sin(t * 5 + phase)] });
+      const offset = (i + R(-0.5, 0.5)) * w / 11, phase = R(0, 6);
+      const c = mix(base, light, R(0.04, 0.51));
+      strand(pts, { w: R(0.0004, 0.00165), h: 0.0004, K: 30, col: c, root: 0.42, tip: 0.83, proj: 0.25,
+        from: R(0, 0.2), to: R(0.72, 1), taper: R(0.15, 0.7),
+        off: (t) => [offset * (1 - 0.55 * t) + 0.003 * Math.sin(phase + t * 8), 0.0013 + 0.0022 * Math.sin(t * 8 + phase)] });
     }
   }
-  sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,92], [-51,42,80], [-72,47,57], [-89,43,32]], 15, COL.deep, COL.warm);
-  sweep([[-42,51,68], [-58,40,62], [-75,28,43], [-94,23,16], [-102,31,-18], [-118,25,-49]], 20, COL.grey, srgb('#cbb7a0'));
-  sweep([[-14,101,66], [-42,95,85], [-65,74,77], [-92,62,43], [-105,67,5], [-125,54,-30]], 21, COL.dark, COL.gold);
-  sweep([[16,90,66], [4,115,78], [-18,130,71], [-47,122,61], [-77,103,36], [-92,109,5]], 18, COL.mid, COL.blond);
+  sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,90], [-51,43,76], [-69,49,47], [-89,43,32]], 15, COL.deep, COL.warm);
+  sweep([[-42,51,68], [-57,39,55], [-74,29,39], [-88,22,14], [-97,29,-18], [-103,20,-49]], 19, mix(COL.dark, COL.grey, 0.67), srgb('#cbb7a0'));
+  sweep([[-14,101,66], [-42,95,77], [-65,76,65], [-87,63,37], [-98,67,5], [-107,54,-30]], 21, COL.dark, COL.gold);
+  sweep([[16,90,66], [4,115,78], [-18,128,61], [-47,117,54], [-77,103,36], [-92,109,5]], 18, COL.mid, COL.blond);
 
   // occlusion: hair lying further out close by shades what is under it, so the gaps and the inside of the mane are
   // dark as painted and only the outer locks catch the light

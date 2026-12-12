@@ -106,13 +106,13 @@ function trousers() {
   // worn, baggy cloth: drag folds down the thigh, creases behind and over the knee, stacked folds above the boot
   const bunch = (v, th) => {
     const kn = Math.exp(-(((v - 0.53) / 0.07) ** 2));
-    const stack = smoothstep(0.8, 1.0, v);
+    const stack = smoothstep(0.69, 0.93, v);
     const drag = smoothstep(0.05, 0.25, v) * smoothstep(0.55, 0.4, v);
     const ridge = (x) => { const s = Math.sin(x); return s > 0 ? s ** 0.7 : -((-s) ** 1.5) * 0.7; };
-    return 0.01 * kn * ridge(th * 3 + v * 60) + 0.013 * stack * ridge(th * 4 + v * 90) * Math.sin(v * 40) + 0.007 * drag * ridge(th * 2 + v * 9 + 0.6)
+    return 0.016 * kn * ridge(th * 3 + v * 60) + 0.018 * stack * ridge(v * 82 + 2.4 * Math.sin(th * 2 + v * 17)) + 0.007 * drag * ridge(th * 2 + v * 9 + 0.6)
       + 0.005 * fbm(th * 2, v * 12, 0.5, 2);
   };
-  const leg = tube(pts, 28, 40, (v, th) => { const r = prof(v) + bunch(v, th); return [r * 1.02, r * 0.96]; });
+  const leg = tube(pts, 28, 64, (v, th) => { const r = prof(v) + bunch(v, th); return [r * 1.02, r * 0.96]; });
   const colorFn = (p, n) => {
     const v = clamp((1.0 - p[1]) / 0.88, 0, 1);
     // (fold crests rubbed lighter, troughs darker)
@@ -214,7 +214,7 @@ function shirtAndKnit() {
   const collar = ogrid(28, 3, (u, v) => {
     const th = (u * 2 - 1) * Math.PI * 0.92 + Math.PI; // open at the front
     const r = 0.068 + v * 0.008;
-    return [Math.sin(th) * r * 1.05, lerp(1.44, 1.515, v), -0.02 + Math.cos(th) * r];
+    return [Math.sin(th) * r * 1.05, lerp(1.44, 1.515, v) - 0.051 * v * smoothstep(0.4, 1, Math.cos(th)), -0.02 + Math.cos(th) * r];
   }, { thickness: 0.004 }, () => [0, 1.48, -0.02]);
   parts.push({ name: 'shirtCollar', raw: collar, mat: 'Shirt', color: [0.95, 0.95, 0.95], weights: neckChain, opts: { jitter: 0.05, uvScale: 5 } });
 
@@ -227,7 +227,7 @@ function shirtAndKnit() {
     const [x, z] = se(r.a, r.b, th, 2.3);
     const l = 0.006 * fbm(th * 3, y * 18, 2.0, 2) + 0.002 * Math.sin(th * 46); // lumpy, hand-made
     const k = 1 + l / Math.max(0.05, Math.hypot(x, z));
-    return [x * k, y, (z + 0.002) * k];
+    return [x * k, y - 0.066 * smoothstep(1.41, 1.5, y) * smoothstep(0.5, 1, Math.cos(th)), (z + 0.002) * k];
   }, { closedU: true, thickness: 0.006 }, axisInside);
   parts.push({ name: 'knit', raw: knit, mat: 'Knit', colorFn: (p, n) => mix(C.knit, srgb('#3A2C22'), smoothstep(0.3, -0.5, n[1]) * 0.4), weights: torsoW, opts: { jitter: 0.1, uvScale: 9 } });
 
@@ -311,13 +311,23 @@ function coat() {
     const lap = ogrid(10, 28, (u, v) => lapelPoint(side, u, lerp(1.16, 1.53, v)), { thickness: 0.009 }, axisInside);
     parts.push({ name: 'lapel' + side, raw: lap, mat: 'Coat', colorFn: (p, n) => mix(coatColor(p, n), C.coatHi, 0.12), weights: torsoChain, opts: COAT_TRIM });
   }
+  // The collar folds over the lapel, leaving a notch above the sun.
+  for (const side of [-1, 1]) {
+    const collarTip = ogrid(10, 12, (u, v) => {
+      const edge = mix([0.087, 1.425, 0.189], [0.196, 1.453, 0.159], u);
+      const neck = mix([0.085, 1.52, 0.069], [0.127, 1.556, 0.008], u);
+      const [x, y, z] = mix(edge, neck, v);
+      return [side * x, y, z + 0.023 * Math.sin(v * Math.PI) + 0.006 * Math.sin(u * Math.PI)];
+    }, { thickness: 0.007 }, axisInside);
+    parts.push({ name: 'collarTip' + side, raw: collarTip, mat: 'Coat', colorFn: coatColor, weights: torsoChain, opts: COAT_TRIM });
+  }
   // turned-up collar around the back of the neck
   const collar = ogrid(40, 4, (u, v) => {
     const th = lerp(-2.25, 2.25, u) + Math.PI;
     const front = smoothstep(0.3, 0.8, Math.cos(th));
     const r = lerp(0.1, 0.136, v) + 0.005 * Math.sin(u * 20);
     // standing up round the neck to just under the beard, its front ends still showing beside the scarf
-    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.6, v) - 0.015 * v * front, -0.024 + Math.cos(th) * r];
+    return [Math.sin(th) * r * 1.1, lerp(1.49, 1.585, v) - 0.025 * v * front, -0.024 + Math.cos(th) * r];
   }, { thickness: 0.008 }, () => [0, 1.54, -0.02]);
   parts.push({ name: 'coatCollar', raw: collar, mat: 'Coat', colorFn: coatColor, weights: neckChain, opts: COAT_TRIM });
 

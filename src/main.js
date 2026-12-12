@@ -68,7 +68,10 @@ function addRim(mat, e0 = 0.72, k = 1, guard = false) {
         vec3 V = normalize(vViewPosition);
         float edge = (1.0 - clamp(dot(normal, V), 0.0, 1.0))${guard ? ' * smoothstep(-0.12, 0.0, dot(normal, V))' : ''};
         float side = clamp(dot(normal, rimDir) * 1.2 + 0.1, 0.0, 1.0);
-        if (gl_FrontFacing) outgoingLight += rimColor * smoothstep(${e0.toFixed(2)}, 0.97, edge) * side * ${k.toFixed(2)} * (0.3 + 0.7 * diffuseColor.rgb);
+        float amber = smoothstep(0.24, 0.95, dot(normal, vec3(-0.83, 0.55, 0.0)));
+        vec3 gold = vec3(1.0, 0.47, 0.135) * amber * smoothstep(0.44, 0.97, edge);
+        vec3 teal = rimColor * smoothstep(${e0.toFixed(2)}, 0.97, edge) * side * ${k.toFixed(2)};
+        if (gl_FrontFacing) outgoingLight += (gold + teal) * (0.26 + 0.9 * diffuseColor.rgb);
       }
       #include <opaque_fragment>`);
   };

@@ -83,8 +83,8 @@ export function makeTextures() {
   // waxed canvas: broad knife strokes + faint weave
   T.canvas = canvasTex(1024, (ctx, s) => {
     const r = rng(23); fill(ctx, s, 0.84);
-    patches(ctx, s, r, { count: 900, size: 70, light: 1.06, dark: 0.66, alpha: 0.22 });
-    strokes(ctx, s, r, { count: 700, len: 90, width: 26, light: 1.0, dark: 0.62, alpha: 0.22 });
+    patches(ctx, s, r, { count: 1100, size: 63, light: 1.06, dark: 0.46, alpha: 0.42 });
+    strokes(ctx, s, r, { count: 860, len: 96, width: 18, light: 1.0, dark: 0.49, alpha: 0.37, angle: 1.38, angleJitter: 0.7 });
     strokes(ctx, s, r, { count: 1600, len: 30, width: 6, light: 1.0, dark: 0.6, alpha: 0.2 });
     ctx.globalAlpha = 0.07;
     for (let i = 0; i < s; i += 4) { ctx.fillStyle = '#000'; ctx.fillRect(i, 0, 1, s); ctx.fillRect(0, i, s, 1); }
@@ -216,7 +216,7 @@ export function makeMaterials(T) {
   // (ribbons, their edges cut out of the strand map; each ribbon has its own back faces, see src/hair.js)
   M.Hair = new THREE.MeshPhysicalMaterial({ name: 'Hair', map: T.hair, vertexColors: true, roughness: 0.9, metalness: 0, specularIntensity: 0.12, alphaTest: 0.5, alphaToCoverage: true });
   std('Eye', null, { roughness: 0.52 });
-  std('Coat', T.canvas, { roughness: 0.62, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });
+  std('Coat', T.canvas, { roughness: 0.74, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.44, 0.44) });
   std('Knit', T.knit, { roughness: 0.95, side: THREE.DoubleSide });
   std('Shirt', T.plaid, { roughness: 0.9, side: THREE.DoubleSide });
   std('Trousers', T.cloth, { roughness: 0.9, side: THREE.DoubleSide, normalMap: T.canvasN, normalScale: new THREE.Vector2(0.3, 0.3) });
