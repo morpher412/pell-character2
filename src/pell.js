@@ -118,10 +118,18 @@ function relightHair(g, mass = 0.65) {
     // Cool reflected light catches the tips on the far side of the part.
     // Modulate by the strand colour so the gaps between waves stay dark.
     const far = sm(0.02, 0.092, l[0]) * sm(-0.055, 0.046, l[1]) * sm(-0.11, -0.02, l[2]);
-    const bounce = [0.29, 0.57, 0.88];
+    const bounce = [0.32, 0.68, 1.03];
+    // Pick out the high turns of the waves. The two glints follow the
+    // crest across the part without washing out the brown in the valleys.
+    const crest = sm(0.089, 0.117, Math.hypot(l[0], (l[1] - 0.034) * 0.97, (l[2] + 0.016) * 0.81));
+    const edge = crest * sm(-0.09, -0.005, l[2]) * sm(-0.046, 0.026, l[1]) * mass;
+    const amber = sm(-0.008, -0.092, l[0]) * edge;
+    const blue = sm(0.04, 0.093, l[0]) * edge;
+    const glint = sm(0.006, 0.095, C[i]) * (0.65 + 0.35 * Math.sin(170 * l[1] + 80 * l[2]));
     for (let ch = 0; ch < 3; ch++) {
       const light = t * warm[ch] + far * bounce[ch] * mass;
-      C[i + ch] *= (GAIN[ch] * light) / Math.max(E[ch] * f, 1e-3);
+      const reflection = amber * [0.32, 0.15, 0.048][ch] + blue * [0.012, 0.058, 0.091][ch];
+      C[i + ch] = GAIN[ch] * (C[i + ch] * light + glint * reflection) / Math.max(E[ch] * f, 1e-3);
     }
   }
 }
