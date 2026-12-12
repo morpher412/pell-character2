@@ -74,11 +74,11 @@ const fill = (ctx, size, g) => { const c = Math.round(255 * g); ctx.fillStyle = 
 
 export function makeTextures() {
   const T = {};
-  // skin: soft dabs
+  // Weathered hands
   T.skin = canvasTex(512, (ctx, s) => {
     const r = rng(11); fill(ctx, s, 0.9);
-    strokes(ctx, s, r, { count: 900, len: 26, width: 9, light: 1.0, dark: 0.72, alpha: 0.18 });
-    strokes(ctx, s, r, { count: 500, len: 10, width: 3, light: 1.0, dark: 0.65, alpha: 0.2 });
+    strokes(ctx, s, r, { count: 1700, len: 26, width: 9, light: 1.0, dark: 0.43, alpha: 0.43 });
+    strokes(ctx, s, r, { count: 3800, len: 10, width: 3, light: 1.0, dark: 0.35, alpha: 0.38 });
   });
   // waxed canvas: broad knife strokes + faint weave
   T.canvas = canvasTex(1024, (ctx, s) => {

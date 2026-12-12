@@ -275,6 +275,8 @@ export function buildPell({ withClothes = true, paint = null } = {}) {
   // ---- clothes & gear ----
   if (withClothes) for (const p of buildClothes()) addPart(p);
 
+  addPart({ name: 'nails', raw: hand.nails, mat: 'Skin', colorFn: hand.nailColor, weights: hand.weights, mirror: true, opts: { jitter: 0.04, uvScale: 6, indexed: true } });
+
   // ---- merge per material ----
   const group = new THREE.Group();
   group.name = 'Pell';
