@@ -183,8 +183,15 @@ export function makeTextures() {
       ctx.fillStyle = `rgb(${g},${g},${g})`;
       ctx.fillRect(x, 0, 0.8 + r() * 2.2, s);
     }
-    // (single darker and lighter hairs over it, keeping its alpha)
+    // Uneven bands survive mip filtering where individual strands disappear.
     ctx.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 42; i++) {
+      const x = r() * s;
+      ctx.fillStyle = 'rgba(50,36,30,' + (0.14 + r() * 0.34) + ')';
+      ctx.fillRect(x, 0, 3 + 16 * r(), s);
+    }
+    strokes(ctx, s, r, { count: 90, len: 150, width: 10, light: 1, dark: 0.32, alpha: 0.48, angle: Math.PI / 2, angleJitter: 0.05 });
+    // single darker and lighter hairs
     strokes(ctx, s, r, { count: 2600, len: 220, width: 1.4, light: 1.0, dark: 0.55, alpha: 0.4, angle: Math.PI / 2, angleJitter: 0.02 });
     strokes(ctx, s, r, { count: 1200, len: 180, width: 1.0, light: 1.0, dark: 0.95, alpha: 0.35, angle: Math.PI / 2, angleJitter: 0.02 });
     ctx.globalCompositeOperation = 'source-over';

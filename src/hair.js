@@ -1,3 +1,4 @@
+import { CatmullRomCurve3, Vector3 } from 'three';
 // Pell's hair, as painted: a thick, loose, airy mane of wavy strand clumps. A thin dark cap on the scalp, and over
 // it several hundred clumps combed from their roots (up and back off the forehead, back from the temples, down at
 // the back) and bent by gravity along the head, standing off it in layers: over and behind the ears and down to
@@ -150,7 +151,8 @@ export function buildHair() {
         const lit = smoothstep(0.45, 0.85, dot(dq, SUN)) * depth * smoothstep(0.35, 0.9, t) * gold;
         const bd = pts.band ? pts.band[Math.round(clamp(t, 0, 1) * (pts.band.length - 1))] : 0;
         const shade = lerp(root, tip, smoothstep(0.0, 0.8, t)) * lerp(0.68, 1.3, 0.5 + 0.5 * bd) * lerp(root > 0.7 ? 0.9 : 0.75, 1.05, depth);
-        const c = mix(col, COL.gold, lit);
+        const ridge = 1 - 0.52 * Math.abs(cx) * smoothstep(0.002, 0.012, w);
+        const c = scl(mix(col, COL.gold, lit), ridge);
         CO.push(c[0] * shade, c[1] * shade, c[2] * shade);
         UV.push(0.5 + cx * 0.5 * span, uo + acc * 4);
       }
@@ -304,7 +306,7 @@ export function buildHair() {
     const v0 = norm([d[0] * 0.8 + R(-0.4, 0.4), R(0.0, 0.8), -1]);
     const H = R(0.012, 0.025);
     const path = trace(d, v0, { L: R(0.06, 0.13), yEnd: -0.08, grav: R(2, 8), drift: R(-1, 1), lift: (u, dd, s) => 0.004 + H * (1 - Math.exp(-s / 0.02)) + 0.012 * u * u });
-    if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.0007, 0.0012), h: 0.0004, K: 16, span: 0.15, gold: 1, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
+    if (path) strand(waved(path.pts, d, R(0.002, 0.004), R(0.06, 0.09)), { w: R(0.00035, 0.00072), h: 0.0004, K: 16, span: 0.15, gold: 0.45, col: mix(COL.mid, COL.blond, R(0.15, 0.5)), root: 0.8, tip: 1.05, taper: 0.1 });
   }
 
   // the hairline: fine short hairs lying close on the skin across the cap's edge, combed the way the locks go, so hair
@@ -329,6 +331,25 @@ export function buildHair() {
       strand(waved(path.pts, p, R(0.0005, 0.0015), R(0.03, 0.05)), { w: R(0.0008, 0.0014), h: 0.0004, K: 6, span: 0.15, col: greyed(mix(COL.dark, COL.mid, R(0.1, 0.5)), g), root: 1.0, tip: 1.1, taper: 0.0, proj: 0 });
     }
   }
+
+  // Sweeps that define the portrait, in head-local millimetres. A broad
+  // underlock carries a few narrower brush strokes around the same bend.
+  function sweep(points, width, base, light) {
+    const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p).multiplyScalar(0.001)));
+    const pts = curve.getSpacedPoints(48).map((p) => p.toArray());
+    const w = width * 0.001;
+    strand(pts, { w, h: 0.003, col: base, K: 32, taper: 0.52, proj: 0.15 });
+    for (let i = -5; i <= 5; i++) {
+      const offset = i * w / 12, phase = R(0, 6);
+      const c = mix(base, light, R(0.16, 1) * (i % 2 ? 0.85 : 0.25));
+      strand(pts, { w: R(0.0006, 0.0026), h: 0.0004, K: 30, col: c, root: 0.38, tip: 1.1, proj: 0,
+        off: (t) => [offset * (1 - 0.55 * t) + 0.0016 * Math.sin(phase + t * 7), 0.002 + 0.001 * Math.sin(t * 5 + phase)] });
+    }
+  }
+  sweep([[8,85,66], [-7,94,87], [-23,79,96], [-34,53,92], [-51,42,80], [-72,47,57], [-89,43,32]], 15, COL.deep, COL.warm);
+  sweep([[-42,51,68], [-58,40,62], [-75,28,43], [-94,23,16], [-102,31,-18], [-118,25,-49]], 20, COL.grey, srgb('#cbb7a0'));
+  sweep([[-14,101,66], [-42,95,85], [-65,74,77], [-92,62,43], [-105,67,5], [-125,54,-30]], 21, COL.dark, COL.gold);
+  sweep([[16,90,66], [4,115,78], [-18,130,71], [-47,122,61], [-77,103,36], [-92,109,5]], 18, COL.mid, COL.blond);
 
   // occlusion: hair lying further out close by shades what is under it, so the gaps and the inside of the mane are
   // dark as painted and only the outer locks catch the light
