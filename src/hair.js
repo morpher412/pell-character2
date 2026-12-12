@@ -368,7 +368,9 @@ export function buildHair() {
       const pts = lo.map((p, k) => p.clone().lerp(hi[k], v).toArray());
       const crest = Math.sin(v * Math.PI);
       const lift = 0.006 * crest + R(-0.002, 0.002);
-      const tint = mix(COL.deep, COL.mid, R(0.25, 0.85));
+      const brown = mix(COL.deep, COL.mid, R(0.25, 0.85));
+      const silver = warm === COL.silver ? Math.sin(Math.PI * v) ** 2 * R(0.28, 0.87) : 0;
+      const tint = mix(brown, srgb('#928675'), silver);
       const phase = j * 3.7;
       const offset = (t) => [
         0.004 * Math.sin(13 * t + v * 6) + 0.0019 * Math.sin(15 * t + phase),
@@ -387,11 +389,13 @@ export function buildHair() {
   wave([[21,71,73],[43,81,71],[64,71,58],[81,45,39],[88,26,-2],[89,5,-39]],
        [[14,91,54],[39,112,63],[66,102,43],[86,76,3],[96,59,-36],[87,35,-76]], COL.warm);
 
-  wave([[-56,32,42],[-73,21,40],[-89,18,16],[-97,26,-10],[-97,19,-37],[-99,3,-71]],
-       [[-45,51,62],[-66,45,64],[-87,40,43],[-98,50,3],[-104,47,-38],[-99,35,-72]], COL.silver);
+  wave([[-56,32,42],[-73,23,41],[-89,23,16],[-97,37,-10],[-97,29,-37],[-99,9,-71]],
+       [[-45,51,62],[-66,44,61],[-87,43,43],[-98,56,3],[-104,47,-38],[-99,35,-72]], COL.silver);
   sweep([[-54,35,54],[-71,28,49],[-87,29,30],[-99,41,-1],[-105,40,-27],[-98,20,-53]], 13, COL.grey, srgb('#c1ae92'));
-  sweep([[-60,18,22],[-76,14,19],[-90,18,9],[-98,29,-12],[-108,23,-37]], 9, COL.dark, COL.silver);
+  sweep([[-64,13,23],[-75,8,17],[-84,10,-8],[-95,21,-22],[-103,13,-52]], 9, COL.dark, COL.silver);
 
+  sweep([[-67,23,26],[-78,16,18],[-87,19,1],[-101,31,-25],[-108,32,-56],[-106,6,-83]], 16, COL.mid, COL.silver);
+  sweep([[-79,18,3],[-86,10,-10],[-87,1,-30],[-97,-8,-61],[-94,-20,-83]], 14, COL.dark, COL.blond);
   // Tuck the bottom of the waves toward the nape. Keep the side silhouette
   // off the jaw even where a long wave curls forward again.
   for (let i = 0; i < P.length; i += 3) {

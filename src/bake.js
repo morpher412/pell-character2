@@ -39,12 +39,16 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
     return e;
   });
   const IU = new Float32Array(n), IV = new Float32Array(n), IZ = new Float32Array(n), F = new Float32Array(n), LT = new Float32Array(n * 3), MK = new Float32Array(n), RAD = new Float32Array(n);
+  // A second projection from the opposite side supplies missing cheek
+  // detail. Keep its lighting in the source frame when deriving albedo.
+  const opposite = new Float32Array(n * 6);
   for (let v = 0; v < n; v++) {
     const l = toLocal([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]);
     const q = R.map((r) => r[0] * l[0] + r[1] * l[1] + r[2] * l[2]);
     IU[v] = cam.s * q[0] + cam.tx; IV[v] = -cam.s * q[1] + cam.ty; IZ[v] = q[2];
     const nn = [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]];
     F[v] = R[2][0] * nn[0] + R[2][1] * nn[1] + R[2][2] * nn[2];
+    opposite.set([l[0], l[1], l[2], ...irr([-nn[0], nn[1], nn[2]])], 6 * v);
     LT.set(irr(nn), v * 3);
     MK[v] = mask(l);
     RAD[v] = Math.hypot(l[0], l[2] + 0.06);
@@ -132,12 +136,33 @@ export function bakeBust(geo, canvas, paint, cam, { toLocal, mask = () => 1, pai
       const u = IU[a] * w0 + IU[b] * w1 + IU[c] * w2, v = IV[a] * w0 + IV[b] * w1 + IV[c] * w2, z = IZ[a] * w0 + IZ[b] * w1 + IZ[c] * w2;
       let w = weight(F[a] * w0 + F[b] * w1 + F[c] * w2, u, v, z, MK[a] * w0 + MK[b] * w1 + MK[c] * w2), pc = null, lt = null, fw = 0;
       if (w > 0) { pc = sample(u, v); w *= paintOK(pc); lt = [0, 1, 2].map((ch) => LT[a * 3 + ch] * w0 + LT[b * 3 + ch] * w1 + LT[c * 3 + ch] * w2); fw = fillW(u, v); }
+      const at = (i) => opposite[6 * a + i] * w0 + opposite[6 * b + i] * w1 + opposite[6 * c + i] * w2;
+      const x = at(0), y = at(1);
+      let blend = 0, reflected;
+      if (x > 0.002 && y < 0.075 && y > -0.102) {
+        const cheek = sstep(0.032, 0.053, x);
+        const nose = sstep(0.024, 0.01, x) * sstep(0.024, 0.01, y) * sstep(-0.042, -0.025, y);
+        const region = Math.max(cheek, nose) * sstep(0.002, 0.012, x) * sstep(-0.102, -0.078, y);
+        const su = u - 2 * cam.s * R[0][0] * x, sv = v + 2 * cam.s * R[1][0] * x;
+        // Keep the diagonal scar on his right only. Borrow adjacent clear
+        // skin inside a feathered strip along the painted scar.
+        const scar = 334 - 0.55 * (su - 565);
+        const avoid = sstep(18, 5, Math.abs(sv - scar)) * sstep(718, 685, su);
+        const clean = sample(su, sv + 21);
+        reflected = sample(su, sv).map((q, i) => q + (clean[i] - q) * avoid);
+        blend = region * (1 - 0.91 * w * (1 - fw)) * paintMask(su, sv) * paintOK(reflected)
+          * sstep(555, 603, su) * sstep(0.005, 0.036, at(2));
+      }
       FW[k] = w * fw; CORE[k] = w > 0.7 && fw < 0.1 ? 1 : 0;
       for (let ch = 0; ch < 3; ch++) {
         let want = (C0[a * 3 + ch] * w0 + C0[b * 3 + ch] * w1 + C0[c * 3 + ch] * w2) * LUT[old[k * 4 + ch]];
         if (w > 0) {
           const det = fw > 0 ? Math.min(1.6, Math.max(0.35, LUT[old[k * 4 + ch]] / Math.max(LUT[oldB[k * 4 + ch]], 1e-3))) : 1;
           want += (albedo(pc, lt, ch) * (1 + (det - 1) * fw) - want) * w;
+        }
+        if (blend > 0) {
+          const source = s2l(reflected[ch]) * gain[ch] / Math.pow(Math.max(at(3 + ch), 0.22 * Eref[ch]), delight);
+          want += (source - want) * blend;
         }
         const vcol = VC[a * 3 + ch] * w0 + VC[b * 3 + ch] * w1 + VC[c * 3 + ch] * w2;
         d[k * 4 + ch] = l2s(want / Math.max(vcol, 1e-3));
